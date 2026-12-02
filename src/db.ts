@@ -3,6 +3,7 @@ import type { TransactionType } from "./parser";
 import type { SupportedCurrency } from "./currencies";
 import { zonedDayBoundaries, zonedMonthBoundaries } from "./timezone";
 import { logger } from "./logger";
+import { poolErrorLevel } from "./poolErrorLevel";
 import type { MonthTotals } from "./historyMonths";
 
 const connectionString = process.env.DATABASE_URL;
@@ -14,7 +15,7 @@ export const pool = new Pool({ connectionString });
 
 pool.on("error", (err) => {
   // Unexpected errors on idle clients — log and keep the process alive.
-  logger.error(`Unexpected pool error: ${err.message}`);
+  logger[poolErrorLevel(err)](`Unexpected pool error: ${err.message}`);
 });
 
 /** Verifies the DB connection at startup. Throws a clear error on failure. */
