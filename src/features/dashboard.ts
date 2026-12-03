@@ -41,7 +41,7 @@ async function renderDashboard(userId: number, unit: PeriodUnit, offset: number)
   const [current, previous, budgetRemaining] = await Promise.all([
     getSummaryForRange(userId, from, to),
     getSummaryForRange(userId, prev.from, prev.to),
-    getBudgetRemainingForRange(userId, from, to),
+    getBudgetRemainingForRange(userId, from, to, settings.timezone),
   ]);
 
   const netFlow = current.income_gel - current.expense_gel;
@@ -63,7 +63,7 @@ async function renderDashboard(userId: number, unit: PeriodUnit, offset: number)
   }
   lines.push("", `Обновлено: ${formatDateShort(now)}`);
 
-  const text = renderScreen({ title: `Дашборд — ${formatPeriodLabel(from, to)}`, lines });
+  const text = renderScreen({ title: `Дашборд — ${formatPeriodLabel(from, to, settings.timezone)}`, lines });
   const keyboard = periodSwitchKeyboard("dash", unit, offset, "menu:analytics");
   return { text, keyboard };
 }

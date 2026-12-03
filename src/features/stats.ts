@@ -42,7 +42,7 @@ export async function renderStatsScreen(userId: number, offset: number) {
   const warning = rateWarning(money);
   if (warning && rows.length > 0) lines.push(warning);
   const text = renderScreen({
-    title: `Структура расходов — ${formatPeriodLabel(from, to)}`,
+    title: `Структура расходов — ${formatPeriodLabel(from, to, settings.timezone)}`,
     lines,
     emptyText: "За этот месяц расходов нет.",
   });
@@ -64,7 +64,7 @@ async function renderDrilldown(userId: number, offset: number, index: number, pa
   const paged = paginate(lines, page, DRILLDOWN_PAGE_SIZE);
   const label = target.category ? escapeHtml(target.category) : "Без категории";
   const text = renderScreen({
-    title: `${label} — ${formatPeriodLabel(from, to)}`,
+    title: `${label} — ${formatPeriodLabel(from, to, settings.timezone)}`,
     lines: paged.items,
     emptyText: "Операций нет.",
   });

@@ -1,6 +1,7 @@
 import { pool } from "../db";
 import type { CategoryKind } from "../budgetRules";
 import { roundGel } from "../currencies";
+import { monthsInRange, previousMonthStart } from "../period";
 
 export interface BudgetCategoryReport {
   category: string | null;
@@ -19,7 +20,12 @@ export interface BudgetCategoryReport {
  * month's unspent limit forward, but only when positive — an overspent previous month
  * never shrinks this month's limit, and past months are never rewritten.
  */
-export async function getBudgetReport(userId: number, from: Date, to: Date): Promise<BudgetCategoryReport[]> {
+export async function getBudgetReport(
+  userId: number,
+  from: Date,
+  to: Date,
+  timeZone: string,
+): Promise<BudgetCategoryReport[]> {
   const current = await pool.query<{
     category: string | null;
     limit_gel: string | null;
@@ -51,7 +57,7 @@ export async function getBudgetReport(userId: number, from: Date, to: Date): Pro
   const rolloverCategories = current.rows.filter((row) => row.rollover && row.category !== null);
   const prevLeftover = new Map<string, number>();
   if (rolloverCategories.length > 0) {
-    const prevFrom = new Date(from.getFullYear(), from.getMonth() - 1, 1);
+    const prevFrom = previousMonthStart(from, timeZone);
     const prev = await pool.query<{ category: string | null; leftover: string }>(
       `SELECT
          COALESCE(b.category, agg.category) AS category,
@@ -96,20 +102,18 @@ export async function getBudgetRemainingForRange(
   userId: number,
   from: Date,
   to: Date,
+  timeZone: string,
 ): Promise<number | null> {
   let total = 0;
   let hasAnyBudget = false;
-  let cursor = new Date(from.getFullYear(), from.getMonth(), 1);
-  while (cursor < to) {
-    const monthEnd = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
-    const report = await getBudgetReport(userId, cursor, monthEnd);
+  for (const month of monthsInRange(from, to, timeZone)) {
+    const report = await getBudgetReport(userId, month.from, month.to, timeZone);
     for (const row of report) {
       if (row.effectiveLimitGel !== null) {
         total += row.effectiveLimitGel - row.spentGel;
         hasAnyBudget = true;
       }
     }
-    cursor = monthEnd;
   }
   return hasAnyBudget ? roundGel(total) : null;
 }

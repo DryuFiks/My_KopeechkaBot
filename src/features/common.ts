@@ -44,7 +44,7 @@ function formatBudgetRowWithBar(row: BudgetCategoryReport, money: GelFormatter):
 export async function showBudget(ctx: Context, userId: number): Promise<void> {
   const settings = await getUserSettings(userId);
   const { from, to } = zonedMonthBoundaries(new Date(), settings.timezone);
-  const report = await getBudgetReport(userId, from, to);
+  const report = await getBudgetReport(userId, from, to, settings.timezone);
   const money = moneyFor(settings);
 
   const lines: string[] = [];
@@ -75,7 +75,7 @@ export async function showBudget(ctx: Context, userId: number): Promise<void> {
   while (lines[lines.length - 1] === "") lines.pop();
 
   const text = renderScreen({
-    title: `Бюджет — ${formatPeriodLabel(from, to)}`,
+    title: `Бюджет — ${formatPeriodLabel(from, to, settings.timezone)}`,
     lines,
     emptyText:
       "На этот месяц лимиты не заданы. Пришлите: /budget Категория сумма (например: /budget Еда 500)",
