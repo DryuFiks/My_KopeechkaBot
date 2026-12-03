@@ -5,14 +5,14 @@ import { rateWarning, type MainMoney } from "./displayMoney";
 import { escapeHtml, formatDateShort, formatPeriodLabel, formatSignedAmount, renderScreen } from "./format";
 
 /** The operation in its own currency, plus its value in the main currency when they differ. */
-export function formatTx(tx: Transaction, money: MainMoney): string {
+export function formatTx(tx: Transaction, money: MainMoney, timeZone: string): string {
   const amountText = formatSignedAmount(tx.type, tx.amount, tx.currency);
   let converted = "";
   if (tx.amount_gel === null) converted = "  (курс недоступен)";
   else if (tx.currency !== money.currency) converted = `  (≈ ${money.format(Number(tx.amount_gel))})`;
   const cat = tx.category ? ` [${escapeHtml(tx.category)}]` : "";
   const note = tx.note ? ` — ${escapeHtml(tx.note)}` : "";
-  return `${escapeHtml(formatDateShort(tx.created_at))}  ${amountText}${cat}${note}${converted}`;
+  return `${escapeHtml(formatDateShort(tx.created_at, timeZone))}  ${amountText}${cat}${note}${converted}`;
 }
 
 export function formatSummary(

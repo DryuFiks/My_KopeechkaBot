@@ -240,6 +240,7 @@ describe("formatGoalProgress", () => {
   it("shows the saved/target ratio and percent with no target date", () => {
     const text = formatGoalProgress(
       { title: "Отпуск", savedGel: 250, targetGel: 1000, targetDate: null },
+      "UTC",
       TODAY,
     );
     expect(text).toContain("250.00 GEL / 1000.00 GEL");
@@ -250,6 +251,7 @@ describe("formatGoalProgress", () => {
   it("caps the displayed percent at 100% even when contributions exceed the target", () => {
     const text = formatGoalProgress(
       { title: "Отпуск", savedGel: 1500, targetGel: 1000, targetDate: null },
+      "UTC",
       TODAY,
     );
     expect(text).toContain("(100%)");
@@ -259,6 +261,7 @@ describe("formatGoalProgress", () => {
   it("marks a goal as achieved once saved reaches the target, instead of showing a date note", () => {
     const text = formatGoalProgress(
       { title: "Отпуск", savedGel: 1000, targetGel: 1000, targetDate: new Date("2026-01-01") },
+      "UTC",
       TODAY,
     );
     expect(text).toContain("цель достигнута");
@@ -268,6 +271,7 @@ describe("formatGoalProgress", () => {
   it("shows the target date when it's still in the future", () => {
     const text = formatGoalProgress(
       { title: "Отпуск", savedGel: 100, targetGel: 1000, targetDate: new Date("2026-06-01") },
+      "UTC",
       TODAY,
     );
     expect(text).toContain("срок: 01.06.2026");
@@ -277,6 +281,7 @@ describe("formatGoalProgress", () => {
   it("marks an unmet goal as overdue once its target date has passed", () => {
     const text = formatGoalProgress(
       { title: "Отпуск", savedGel: 100, targetGel: 1000, targetDate: new Date("2026-01-01") },
+      "UTC",
       TODAY,
     );
     expect(text).toContain("просрочено");
@@ -284,7 +289,11 @@ describe("formatGoalProgress", () => {
   });
 
   it("never divides by zero for a zero-target goal", () => {
-    const text = formatGoalProgress({ title: "Пусто", savedGel: 0, targetGel: 0, targetDate: null }, TODAY);
+    const text = formatGoalProgress(
+      { title: "Пусто", savedGel: 0, targetGel: 0, targetDate: null },
+      "UTC",
+      TODAY,
+    );
     expect(text).not.toContain("NaN");
     expect(text).not.toContain("Infinity");
   });

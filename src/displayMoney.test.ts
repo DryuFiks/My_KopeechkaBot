@@ -71,7 +71,7 @@ describe("formatTx", () => {
   } as Transaction;
 
   it("adds the main-currency value only when the operation is in another currency", () => {
-    expect(formatTx(tx, mainMoney("KZT", KZT))).not.toContain("≈");
-    expect(formatTx(tx, mainMoney("GEL", 1))).toContain("≈ 25.59 GEL");
+    expect(formatTx(tx, mainMoney("KZT", KZT), "Asia/Tbilisi")).not.toContain("≈");
+    expect(formatTx(tx, mainMoney("GEL", 1), "Asia/Tbilisi")).toContain("≈ 25.59 GEL");
   });
 });

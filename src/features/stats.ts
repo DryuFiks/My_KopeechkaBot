@@ -59,7 +59,7 @@ async function renderDrilldown(userId: number, offset: number, index: number, pa
   const txs = await getTransactionsByCategory(userId, target.category, from, to);
   const lines = txs.map((tx) => {
     const note = tx.note ? ` — ${escapeHtml(tx.note)}` : "";
-    return `${formatDateShort(tx.created_at)}  ${formatSignedAmount(tx.type, tx.amount, tx.currency)}${note}`;
+    return `${formatDateShort(tx.created_at, settings.timezone)}  ${formatSignedAmount(tx.type, tx.amount, tx.currency)}${note}`;
   });
   const paged = paginate(lines, page, DRILLDOWN_PAGE_SIZE);
   const label = target.category ? escapeHtml(target.category) : "Без категории";

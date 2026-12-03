@@ -22,7 +22,8 @@ export function isValidTimeZone(timeZone: string): boolean {
   }
 }
 
-function getZonedParts(date: Date, timeZone: string): ZonedParts {
+/** The wall clock `timeZone` shows at the instant `date`. */
+export function getZonedParts(date: Date, timeZone: string): ZonedParts {
   const formatted = new Intl.DateTimeFormat("en-US", {
     timeZone,
     year: "numeric",

@@ -1,8 +1,8 @@
 import { Bot, Context, InlineKeyboard } from "grammy";
 import { getAllRateInfo, refreshRatesIfStale } from "./currency";
 import { getLastTransactions, getSummaryForRange, deleteTransactionById } from "./db";
-import { getUserSettings } from "./db/settings";
-import { moneyFor, userMoney } from "./displayCurrency";
+import { DEFAULT_SETTINGS, getUserSettings } from "./db/settings";
+import { moneyFor } from "./displayCurrency";
 import { CURRENCY_LIST } from "./currencies";
 import { formatDateShort, formatRate, renderScreen, PARSE_MODE } from "./format";
 import { formatSummary, formatTx } from "./txView";
@@ -99,14 +99,16 @@ export function registerHandlers(bot: Bot): void {
     safe("/rate", async (ctx) => {
       await refreshRatesIfStale();
       const uid = ctx.from?.id;
-      const factor = uid ? (await getUserSettings(uid)).exchangeFactor : 1;
+      const settings = uid ? await getUserSettings(uid) : null;
+      const factor = settings?.exchangeFactor ?? 1;
+      const timeZone = settings?.timezone ?? DEFAULT_SETTINGS.timezone;
       const rates = getAllRateInfo();
       const lines = rates.map((r) => {
         if (r.rateToGel === null) {
           return `${r.currency} → курс недоступен`;
         }
         const staleTag = r.isFallback ? " ⚠️ устаревший (API недоступен)" : "";
-        const updated = r.updatedAt ? ` (обновлено ${formatDateShort(r.updatedAt)})` : "";
+        const updated = r.updatedAt ? ` (обновлено ${formatDateShort(r.updatedAt, timeZone)})` : "";
         const exchanger =
           r.currency !== "GEL" && factor !== 1
             ? `\n   обменник (×${factor}): ${formatRate(r.currency, r.rateToGel * factor)}`
@@ -165,10 +167,11 @@ export function registerHandlers(bot: Bot): void {
       const userId = ctx.from?.id;
       if (!userId) return;
 
-      const [txs, money] = await Promise.all([getLastTransactions(userId, 10), userMoney(userId)]);
+      const [txs, settings] = await Promise.all([getLastTransactions(userId, 10), getUserSettings(userId)]);
+      const money = moneyFor(settings);
       const text = renderScreen({
         title: "Последние операции",
-        lines: txs.map((tx) => formatTx(tx, money)),
+        lines: txs.map((tx) => formatTx(tx, money, settings.timezone)),
         emptyText: "Операций пока нет. Отправьте первую, например: -20 gel транспорт",
       });
       await ctx.reply(text, { parse_mode: PARSE_MODE, reply_markup: mainKeyboard });
@@ -186,7 +189,9 @@ export function registerHandlers(bot: Bot): void {
         await ctx.reply("Нечего отменять — операций нет.", { reply_markup: mainKeyboard });
         return;
       }
-      await ctx.reply(`Отменить последнюю операцию?\n${formatTx(last, await userMoney(userId))}`, {
+      const settings = await getUserSettings(userId);
+      const line = formatTx(last, moneyFor(settings), settings.timezone);
+      await ctx.reply(`Отменить последнюю операцию?\n${line}`, {
         parse_mode: PARSE_MODE,
         reply_markup: confirmActionKeyboard(`undocmd:${last.id}:yes`, `undocmd:${last.id}:no`),
       });
@@ -216,8 +221,9 @@ export function registerHandlers(bot: Bot): void {
         return;
       }
       await ctx.answerCallbackQuery({ text: "Отменено" });
+      const settings = await getUserSettings(userId);
       await ctx
-        .editMessageText(`Отменено: ${formatTx(deleted, await userMoney(userId))}`, {
+        .editMessageText(`Отменено: ${formatTx(deleted, moneyFor(settings), settings.timezone)}`, {
           parse_mode: PARSE_MODE,
           reply_markup: mainKeyboard,
         })

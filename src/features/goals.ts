@@ -2,7 +2,8 @@ import { Bot, Context } from "grammy";
 import { closeGoal, contributeToGoal, createGoal, findGoal, listGoals, type SavingsGoal } from "../db/goals";
 import { trackEvent } from "../db/events";
 import { refreshRatesIfStale } from "../currency";
-import { userMoney } from "../displayCurrency";
+import { getUserSettings } from "../db/settings";
+import { moneyFor, userMoney } from "../displayCurrency";
 import { rateWarning, type MainMoney } from "../displayMoney";
 import { confirmActionKeyboard, mainKeyboard } from "../keyboards";
 import { editOrReply } from "../editOrReply";
@@ -19,19 +20,20 @@ function isValidCalendarDate(value: string): boolean {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
-function goalLine(goal: SavingsGoal, title: string, money: MainMoney): string {
+function goalLine(goal: SavingsGoal, title: string, money: MainMoney, timeZone: string): string {
   const progress = {
     title,
     savedGel: Number(goal.saved_gel),
     targetGel: Number(goal.target_gel),
     targetDate: goal.target_date,
   };
-  return formatGoalProgress(progress, new Date(), money.format);
+  return formatGoalProgress(progress, timeZone, new Date(), money.format);
 }
 
 async function renderGoalsScreen(userId: number) {
-  const [goals, money] = await Promise.all([listGoals(userId), userMoney(userId)]);
-  const lines = goals.map((g) => goalLine(g, `${g.id}. ${g.title}`, money));
+  const [goals, settings] = await Promise.all([listGoals(userId), getUserSettings(userId)]);
+  const money = moneyFor(settings);
+  const lines = goals.map((g) => goalLine(g, `${g.id}. ${g.title}`, money, settings.timezone));
   const warning = rateWarning(money);
   if (warning && goals.length > 0) lines.push(warning);
   return renderScreen({
@@ -101,7 +103,8 @@ export function registerGoalsHandlers(bot: Bot): void {
         return;
       }
       trackEvent(uid, "goal_contribute", "bot");
-      await ctx.reply(goalLine(goal, goal.title, money), {
+      const { timezone } = await getUserSettings(uid);
+      await ctx.reply(goalLine(goal, goal.title, money, timezone), {
         parse_mode: PARSE_MODE,
         reply_markup: mainKeyboard,
       });
