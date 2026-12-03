@@ -73,7 +73,7 @@ export async function deleteIncomeSource(userId: number, id: number): Promise<bo
 export async function upsertReceipt(
   userId: number,
   sourceId: number,
-  month: Date,
+  month: string,
   amount: number,
 ): Promise<boolean> {
   const res = await pool.query(
@@ -92,12 +92,8 @@ export interface ReceiptRow {
   isCurrentMonth: boolean;
 }
 
-/**
- * Receipts for the month that contains `month` and up to three months before it, newest first.
- * Month matching is done in SQL with the same date cast used on insert, so the user's timezone
- * and the server's never disagree about which month a receipt belongs to.
- */
-export async function listReceipts(userId: number, month: Date): Promise<ReceiptRow[]> {
+/** Receipts for `month` (a zonedMonthKey() string) and up to three months before it, newest first. */
+export async function listReceipts(userId: number, month: string): Promise<ReceiptRow[]> {
   const res = await pool.query<{ source_id: number; amount: string; is_current: boolean }>(
     `SELECT source_id, amount, (month = $2::date) AS is_current
      FROM income_receipts

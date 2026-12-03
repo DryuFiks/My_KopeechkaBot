@@ -79,6 +79,7 @@ MCP для ИИ-агентов (MKB-063):
 | `012_weekly_digest.sql` | `ALTER TABLE user_settings DROP COLUMN weekly_digest, DROP COLUMN digest_notified` |
 | `013_debt_closed.sql` | `ALTER TABLE debts DROP COLUMN closed_at` (закрытые долги снова появятся в списке) |
 | `015_more_currencies.sql` | Не откатывать: старый код работает и с новыми ограничениями и точностью. Вернуть прежние CHECK можно, только если не осталось строк с KZT/TRY |
+| `016_month_keys.sql` | Старый код на UTC-сервере не увидит лимиты и отметки дохода тех, кто восточнее UTC. Сразу после отката кода выполнить от `postgres` файл `docs/rollback_016_month_keys.sql` (на сервере его нет — передать через stdin по ssh). Удалённые дубли вернуть можно только из дампа |
 
 ## Известные ограничения
 

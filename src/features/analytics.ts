@@ -5,7 +5,7 @@ import { refreshRatesIfStale } from "../currency";
 import { moneyFor } from "../displayCurrency";
 import { mainKeyboard } from "../keyboards";
 import { escapeHtml, formatIsoWithOffset, formatMoney, PARSE_MODE } from "../format";
-import { monthStart, showBudget } from "./common";
+import { currentMonthKey, showBudget } from "./common";
 import { renderStatsScreen } from "./stats";
 import { safe } from "../middleware/safe";
 
@@ -23,7 +23,7 @@ export function registerAnalyticsHandlers(bot: Bot): void {
         const enabled = rolloverMatch[2].toLowerCase() === "on";
         const r = await pool.query(
           "UPDATE budgets SET rollover=$4 WHERE user_id=$1 AND month=$2 AND category=$3 RETURNING category",
-          [uid, monthStart(settings.timezone), cat, enabled],
+          [uid, currentMonthKey(settings.timezone), cat, enabled],
         );
         if (!r.rowCount) {
           await ctx.reply(`Сначала задай лимит: /budget ${cat} сумма`, { reply_markup: mainKeyboard });
@@ -52,7 +52,7 @@ export function registerAnalyticsHandlers(bot: Bot): void {
           });
           return;
         }
-        const d = monthStart(settings.timezone);
+        const d = currentMonthKey(settings.timezone);
         await pool.query(
           `INSERT INTO budgets(user_id,month,category,limit_gel) VALUES($1,$2,$3,$4) ON CONFLICT(user_id,month,category) DO UPDATE SET limit_gel=EXCLUDED.limit_gel`,
           [uid, d, cat, money.toGel(limit)],

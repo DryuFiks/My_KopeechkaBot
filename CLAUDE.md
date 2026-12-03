@@ -93,7 +93,9 @@ something) only affect how data is shown and how typed input is read:
   `zonedDateBoundary`) is the *only* correct way to compute a day/month boundary for a user. Never
   construct boundaries with local `new Date(y, m, d)` in handler code — that's the server's
   timezone, not the user's. `period.ts` (dashboard/trend/stats periods) and payment due-day checks
-  both go through this.
+  both go through this. Month-keyed `DATE` columns (`budgets.month`, `income_receipts.month`) hold
+  the user's calendar month as `YYYY-MM-01`: pass `zonedMonthKey()` strings, never a `Date`, and
+  don't reuse that SQL parameter as a `created_at` bound.
 - **Main currency** (`display_currency`; GEL, KZT, TRY, RUB, USD) — every screen in the chat and the
   mini app shows GEL values converted to it, and amounts without an explicit code (one-line input,
   `/budget`, `/goal`, `/save`, limits/goals/debts in the app) are read in it and converted to GEL.

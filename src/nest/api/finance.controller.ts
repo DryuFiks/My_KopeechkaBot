@@ -11,7 +11,7 @@ import { listGoals } from "../../db/goals";
 import { getUserSettings } from "../../db/settings";
 import { projectMonthSpending } from "../../budgetRules";
 import { roundGel } from "../../currencies";
-import { zonedDayBoundaries, zonedMonthBoundaries } from "../../timezone";
+import { zonedDayBoundaries, zonedMonthBoundaries, zonedMonthKey } from "../../timezone";
 import { TelegramAuthGuard, WebUser } from "./auth.guard";
 import type { WebAppUser } from "../../telegramAuth";
 
@@ -42,7 +42,11 @@ export class FinanceController {
     const { from, to } = zonedMonthBoundaries(now, settings.timezone);
     const untilEndOfToday = zonedDayBoundaries(now, settings.timezone).to;
     const prev = zonedMonthBoundaries(new Date(from.getTime() - 1), settings.timezone);
-    await copyLimitsFromPreviousMonth(user.id, from, prev.from);
+    await copyLimitsFromPreviousMonth(
+      user.id,
+      zonedMonthKey(from, settings.timezone),
+      zonedMonthKey(prev.from, settings.timezone),
+    );
     const [s, categories, daily] = await Promise.all([
       getSummaryForRange(user.id, from, to),
       getBudgetReport(user.id, from, to, settings.timezone),
@@ -64,24 +68,24 @@ export class FinanceController {
     const limit = Number(body.limitGel);
     if (!Number.isFinite(limit) || limit <= 0 || limit > 1e9) throw new BadRequestException("invalid limit");
     const settings = await getUserSettings(user.id);
-    const { from } = zonedMonthBoundaries(new Date(), settings.timezone);
-    await setBudgetLimit(user.id, from, category(body.category), roundGel(limit));
+    const month = zonedMonthKey(new Date(), settings.timezone);
+    await setBudgetLimit(user.id, month, category(body.category), roundGel(limit));
     return { ok: true };
   }
 
   @Delete("budget/limit")
   async removeLimit(@WebUser() user: WebAppUser, @Query("category") name?: string) {
     const settings = await getUserSettings(user.id);
-    const { from } = zonedMonthBoundaries(new Date(), settings.timezone);
-    return { deleted: await deleteBudgetLimit(user.id, from, category(name)) };
+    const month = zonedMonthKey(new Date(), settings.timezone);
+    return { deleted: await deleteBudgetLimit(user.id, month, category(name)) };
   }
 
   @Put("budget/rollover")
   async setRollover(@WebUser() user: WebAppUser, @Body() body: Record<string, unknown>) {
     if (typeof body.enabled !== "boolean") throw new BadRequestException("invalid flag");
     const settings = await getUserSettings(user.id);
-    const { from } = zonedMonthBoundaries(new Date(), settings.timezone);
-    const updated = await setBudgetRollover(user.id, from, category(body.category), body.enabled);
+    const month = zonedMonthKey(new Date(), settings.timezone);
+    const updated = await setBudgetRollover(user.id, month, category(body.category), body.enabled);
     if (!updated) throw new BadRequestException("set a limit first");
     return { ok: true };
   }
