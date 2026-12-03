@@ -1,17 +1,23 @@
 // Text/emoji "charts" for Telegram (MKB-010) — no image rendering, no external services.
 // Pure functions: every number they need is passed in, nothing here touches the database.
 
-import { formatMoney } from "./format";
+import { inGel, type GelFormatter } from "./format";
 
 const BAR_BLOCKS = { filled: "█", empty: "░" };
 
 /** A horizontal plan/fact bar for one category. Handles a zero plan without dividing by it. */
-export function renderBarRow(label: string, planGel: number, factGel: number, width = 12): string {
+export function renderBarRow(
+  label: string,
+  planGel: number,
+  factGel: number,
+  width = 12,
+  money: GelFormatter = inGel,
+): string {
   const ratio = planGel > 0 ? Math.min(1, factGel / planGel) : factGel > 0 ? 1 : 0;
   const filled = Math.round(ratio * width);
   const bar = BAR_BLOCKS.filled.repeat(filled) + BAR_BLOCKS.empty.repeat(width - filled);
   const percentText = planGel > 0 ? `${Math.round((factGel / planGel) * 100)}%` : "план 0";
-  return `${label}\n${bar} ${percentText} (${formatMoney(factGel, "GEL")} / ${formatMoney(planGel, "GEL")})`;
+  return `${label}\n${bar} ${percentText} (${money(factGel)} / ${money(planGel)})`;
 }
 
 export interface ShareItem {
@@ -92,8 +98,8 @@ export function renderShareList(items: ShareItem[], topN = 6, barWidth = 10): Sh
   });
 }
 
-export function formatShareRow(row: ShareRow): string {
-  return `${row.bar} ${row.percent}% ${row.label} — ${formatMoney(row.amountGel, "GEL")}`;
+export function formatShareRow(row: ShareRow, money: GelFormatter = inGel): string {
+  return `${row.bar} ${row.percent}% ${row.label} — ${money(row.amountGel)}`;
 }
 
 export interface TrendPoint {
@@ -104,7 +110,7 @@ export interface TrendPoint {
 const SPARKLINE_BLOCKS = "▁▂▃▄▅▆▇█";
 
 /** A one-line sparkline for a day/month series, plus the first→last values for scale. */
-export function renderTrendLine(points: TrendPoint[]): string {
+export function renderTrendLine(points: TrendPoint[], money: GelFormatter = inGel): string {
   if (points.length === 0) return "Нет данных за период.";
   const values = points.map((p) => p.valueGel);
   const max = Math.max(...values, 0);
@@ -115,5 +121,5 @@ export function renderTrendLine(points: TrendPoint[]): string {
     .join("");
   const first = points[0];
   const last = points[points.length - 1];
-  return `${sparkline}\n${first.label} → ${last.label}: ${formatMoney(first.valueGel, "GEL")} → ${formatMoney(last.valueGel, "GEL")}`;
+  return `${sparkline}\n${first.label} → ${last.label}: ${money(first.valueGel)} → ${money(last.valueGel)}`;
 }

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Card } from "@/shared/ui";
 import { createDebt } from "@/entities/debt";
+import { mainSign, toGel } from "@/shared/lib/money";
 
 export function AddDebtForm({ onAdded }: { onAdded: () => void }) {
   const [name, setName] = useState("");
@@ -17,7 +18,7 @@ export function AddDebtForm({ onAdded }: { onAdded: () => void }) {
     try {
       await createDebt({
         name: name.trim(),
-        balanceGel: Number(balance.replace(",", ".")),
+        balanceGel: toGel(Number(balance.replace(",", "."))),
         ratePercent: Number(rate.replace(",", ".") || 0),
         minPaymentGel: 0,
       });
@@ -44,8 +45,8 @@ export function AddDebtForm({ onAdded }: { onAdded: () => void }) {
           required
         />
         <input
-          aria-label="Остаток долга, лари"
-          placeholder="Остаток, ₾"
+          aria-label={`Остаток долга, ${mainSign()}`}
+          placeholder={`Остаток, ${mainSign()}`}
           inputMode="decimal"
           value={balance}
           onChange={(e) => setBalance(e.target.value)}

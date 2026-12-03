@@ -1,19 +1,14 @@
 import { Bot } from "grammy";
 import { getExpenseSeries, getSummaryForRange } from "../db";
 import { getUserSettings } from "../db/settings";
+import { moneyFor } from "../displayCurrency";
+import { rateWarning } from "../displayMoney";
 import { periodSwitchKeyboard } from "../keyboards/period";
 import { editOrReply } from "../editOrReply";
 import { renderTrendLine } from "../charts";
 import { periodRange, previousPeriodRange, PeriodUnit } from "../period";
 import { zonedToday } from "../timezone";
-import {
-  formatDelta,
-  formatMoney,
-  formatPercentDelta,
-  formatPeriodLabel,
-  renderScreen,
-  PARSE_MODE,
-} from "../format";
+import { formatDelta, formatPercentDelta, formatPeriodLabel, renderScreen, PARSE_MODE } from "../format";
 import { safeCallback } from "../middleware/safe";
 
 function isPeriodUnit(value: string): value is PeriodUnit {
@@ -43,12 +38,16 @@ async function renderTrend(userId: number, unit: PeriodUnit, offset: number) {
     };
   });
 
+  const money = moneyFor(settings);
+  const delta = formatDelta(money.fromGel(current.expense_gel - previous.expense_gel), money.currency);
   const lines = [
-    renderTrendLine(points),
+    renderTrendLine(points, money.format),
     "",
-    `Расходы за период: ${formatMoney(current.expense_gel, "GEL")}`,
-    `К предыдущему периоду: ${formatDelta(current.expense_gel - previous.expense_gel, "GEL")} (${formatPercentDelta(current.expense_gel, previous.expense_gel)})`,
+    `Расходы за период: ${money.format(current.expense_gel)}`,
+    `К предыдущему периоду: ${delta} (${formatPercentDelta(current.expense_gel, previous.expense_gel)})`,
   ];
+  const warning = rateWarning(money);
+  if (warning) lines.push(warning);
 
   const text = renderScreen({ title: `Динамика расходов — ${formatPeriodLabel(from, to)}`, lines });
   const keyboard = periodSwitchKeyboard("trend", unit, offset, "menu:analytics");

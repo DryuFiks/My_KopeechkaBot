@@ -1,8 +1,17 @@
 import { Bot, InlineKeyboard } from "grammy";
-import { createPayment, deletePayment, findPayment, listPayments, togglePaymentActive } from "../db/payments";
+import {
+  createPayment,
+  deletePayment,
+  findPayment,
+  listPayments,
+  togglePaymentActive,
+  type RecurringPayment,
+} from "../db/payments";
 import { insertTransaction } from "../db";
 import { convertToGel, isSupportedCurrency, refreshRatesIfStale } from "../currency";
-import { getUserSettings } from "../db/settings";
+import { CURRENCY_LIST, CURRENCY_PATTERN } from "../currencies";
+import { moneyFor } from "../displayCurrency";
+import { getUserSettings, type UserSettings } from "../db/settings";
 import { trackEvent } from "../db/events";
 import { announceProgress } from "./progress";
 import { confirmActionKeyboard, mainKeyboard, undoKeyboard } from "../keyboards";
@@ -11,16 +20,18 @@ import { escapeHtml, formatMoney, formatSignedAmount, renderScreen, PARSE_MODE }
 import { recordIdempotentGuardHit } from "../metrics";
 import { safe, safeCallback } from "../middleware/safe";
 
-function paymentLine(p: {
-  id: number;
-  title: string;
-  amount: string;
-  currency: string;
-  due_day: number;
-  active: boolean;
-}): string {
+const PAYMENT_COMMAND = new RegExp(
+  `^/payment\\s+(\\d{1,2})\\s+(\\d+(?:[.,]\\d{1,2})?)\\s+(${CURRENCY_PATTERN})\\s+(.+)$`,
+  "i",
+);
+
+function paymentLine(p: RecurringPayment, settings: UserSettings): string {
   const status = p.active ? "✅ активен" : "⏸ на паузе";
-  return `${p.id}. «${escapeHtml(p.title)}» — ${formatMoney(p.amount, p.currency)}, ежемесячно, день ${p.due_day} · ${status}`;
+  const money = moneyFor(settings);
+  const gel = convertToGel(Number(p.amount), p.currency, settings.exchangeFactor);
+  const converted = p.currency === money.currency || gel === null ? "" : ` (≈ ${money.format(gel)})`;
+  const amount = `${formatMoney(p.amount, p.currency)}${converted}`;
+  return `${p.id}. «${escapeHtml(p.title)}» — ${amount}, ежемесячно, день ${p.due_day} · ${status}`;
 }
 
 function paymentsKeyboard(payments: { id: number; title: string; active: boolean }[]): InlineKeyboard {
@@ -33,10 +44,10 @@ function paymentsKeyboard(payments: { id: number; title: string; active: boolean
 }
 
 async function renderPaymentsScreen(userId: number) {
-  const payments = await listPayments(userId);
+  const [payments, settings] = await Promise.all([listPayments(userId), getUserSettings(userId)]);
   const text = renderScreen({
     title: "Регулярные платежи",
-    lines: payments.map(paymentLine),
+    lines: payments.map((p) => paymentLine(p, settings)),
     emptyText: "Платежей пока нет. Создание: /payment день сумма валюта название",
   });
   return { text, keyboard: paymentsKeyboard(payments) };
@@ -53,9 +64,7 @@ export function registerPaymentsHandlers(bot: Bot): void {
     safe("payment", async (ctx) => {
       const uid = ctx.from?.id;
       if (!uid) return;
-      const m = /^\/payment\s+(\d{1,2})\s+(\d+(?:[.,]\d{1,2})?)\s+(RUB|GEL|USD)\s+(.+)$/i.exec(
-        ctx.message?.text ?? "",
-      );
+      const m = PAYMENT_COMMAND.exec(ctx.message?.text ?? "");
       if (!m) {
         const { text, keyboard } = await renderPaymentsScreen(uid);
         await ctx.reply(text, { parse_mode: PARSE_MODE, reply_markup: keyboard });
@@ -68,7 +77,9 @@ export function registerPaymentsHandlers(bot: Bot): void {
       }
       const currency = m[3].toUpperCase();
       if (!isSupportedCurrency(currency)) {
-        await ctx.reply("Неизвестная валюта. Поддерживаются: RUB, GEL, USD.", { reply_markup: mainKeyboard });
+        await ctx.reply(`Неизвестная валюта. Поддерживаются: ${CURRENCY_LIST}.`, {
+          reply_markup: mainKeyboard,
+        });
         return;
       }
       await createPayment(uid, dueDay, Number(m[2].replace(",", ".")), currency, m[4].trim().slice(0, 120));

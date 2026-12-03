@@ -3,7 +3,7 @@ import { createGoal, fetchGoals } from "@/entities/goal";
 import type { GoalTemplate, PlanSummary } from "@/entities/plan";
 import { Hint, Status } from "@/shared/ui";
 import { addMonths, toDateString } from "@/shared/lib/date";
-import { formatGel } from "@/shared/lib/money";
+import { formatMain, fromGel, mainSign, toGel } from "@/shared/lib/money";
 import { parseAmount, useAction } from "@/shared/lib/useAction";
 import { useAsync } from "@/shared/lib/useAsync";
 
@@ -14,7 +14,7 @@ const DESCRIPTION: Record<GoalTemplate["code"], string> = {
 };
 
 function Template({ t, taken, onCreated }: { t: GoalTemplate; taken: boolean; onCreated: () => void }) {
-  const [target, setTarget] = useState(String(t.targetGel));
+  const [target, setTarget] = useState(String(fromGel(t.targetGel)));
   const { error, busy, run } = useAction(onCreated);
   const canPlan = t.monthlyGel > 0;
 
@@ -27,14 +27,14 @@ function Template({ t, taken, onCreated }: { t: GoalTemplate; taken: boolean; on
       <p className="hint">{DESCRIPTION[t.code]}</p>
       {canPlan && (
         <p className="hint">
-          Откладывать {formatGel(t.monthlyGel)} в месяц — цель будет достигнута примерно через {t.months} мес.
+          Откладывать {formatMain(t.monthlyGel)} в месяц — цель будет достигнута примерно через {t.months} мес.
         </p>
       )}
       {!taken && (
         <div className="limit-controls">
           <input
             className="inline-input"
-            aria-label={`Сумма цели «${t.title}», лари`}
+            aria-label={`Сумма цели «${t.title}», ${mainSign()}`}
             inputMode="decimal"
             value={target}
             onChange={(e) => setTarget(e.target.value)}
@@ -46,7 +46,7 @@ function Template({ t, taken, onCreated }: { t: GoalTemplate; taken: boolean; on
               run(() =>
                 createGoal({
                   title: t.title,
-                  targetGel: parseAmount(target),
+                  targetGel: toGel(parseAmount(target)),
                   targetDate: toDateString(addMonths(new Date(), t.months)),
                 }),
               )
@@ -71,7 +71,7 @@ export function GoalTemplatesStep({ summary }: { summary: PlanSummary }) {
   const noMoney = summary.goalTemplates.every((t) => t.monthlyGel <= 0);
   return (
     <>
-      <Hint example="свободно 1600 ₾ → откладываем 320 ₾ (20%) в месяц">
+      <Hint example="из свободных денег откладываем пятую часть (20%) в месяц">
         Предлагаем откладывать до 20% свободных денег. Сумму цели можно изменить; срок посчитаем сами.
       </Hint>
       {noMoney && (

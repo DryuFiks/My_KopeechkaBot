@@ -1,9 +1,12 @@
-import { Bot } from "grammy";
-import { closeGoal, contributeToGoal, createGoal, findGoal, listGoals } from "../db/goals";
+import { Bot, Context } from "grammy";
+import { closeGoal, contributeToGoal, createGoal, findGoal, listGoals, type SavingsGoal } from "../db/goals";
 import { trackEvent } from "../db/events";
+import { refreshRatesIfStale } from "../currency";
+import { userMoney } from "../displayCurrency";
+import { rateWarning, type MainMoney } from "../displayMoney";
 import { confirmActionKeyboard, mainKeyboard } from "../keyboards";
 import { editOrReply } from "../editOrReply";
-import { escapeHtml, formatGoalProgress, renderScreen, PARSE_MODE } from "../format";
+import { escapeHtml, formatGoalProgress, formatMoney, renderScreen, PARSE_MODE } from "../format";
 import { recordIdempotentGuardHit } from "../metrics";
 import { safe, safeCallback } from "../middleware/safe";
 import { announceProgress } from "./progress";
@@ -16,21 +19,37 @@ function isValidCalendarDate(value: string): boolean {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
+function goalLine(goal: SavingsGoal, title: string, money: MainMoney): string {
+  const progress = {
+    title,
+    savedGel: Number(goal.saved_gel),
+    targetGel: Number(goal.target_gel),
+    targetDate: goal.target_date,
+  };
+  return formatGoalProgress(progress, new Date(), money.format);
+}
+
 async function renderGoalsScreen(userId: number) {
-  const goals = await listGoals(userId);
-  const text = renderScreen({
+  const [goals, money] = await Promise.all([listGoals(userId), userMoney(userId)]);
+  const lines = goals.map((g) => goalLine(g, `${g.id}. ${g.title}`, money));
+  const warning = rateWarning(money);
+  if (warning && goals.length > 0) lines.push(warning);
+  return renderScreen({
     title: "Цели накопления",
-    lines: goals.map((g) =>
-      formatGoalProgress({
-        title: `${g.id}. ${g.title}`,
-        savedGel: Number(g.saved_gel),
-        targetGel: Number(g.target_gel),
-        targetDate: g.target_date,
-      }),
-    ),
+    lines,
     emptyText: "Целей пока нет. Создайте: /goal Название сумма [ГГГГ-ММ-ДД]",
   });
-  return text;
+}
+
+/** The main currency for a typed amount, or null (after telling the user) when its rate is unknown. */
+async function moneyForInput(ctx: Context, userId: number): Promise<MainMoney | null> {
+  await refreshRatesIfStale();
+  const money = await userMoney(userId);
+  if (money.ok) return money;
+  await ctx.reply(`Курс ${money.wanted} сейчас недоступен — попробуйте позже.`, {
+    reply_markup: mainKeyboard,
+  });
+  return null;
 }
 
 export function registerGoalsHandlers(bot: Bot): void {
@@ -53,8 +72,13 @@ export function registerGoalsHandlers(bot: Bot): void {
         }
         targetDate = m[3];
       }
-      await createGoal(uid, m[1].trim().slice(0, 120), Number(m[2].replace(",", ".")), targetDate);
-      await ctx.reply("Цель накопления создана.", { reply_markup: mainKeyboard });
+      const money = await moneyForInput(ctx, uid);
+      if (!money) return;
+      const amount = Number(m[2].replace(",", "."));
+      await createGoal(uid, m[1].trim().slice(0, 120), money.toGel(amount), targetDate);
+      await ctx.reply(`Цель накопления создана: ${formatMoney(amount, money.currency)}.`, {
+        reply_markup: mainKeyboard,
+      });
       await announceProgress(ctx, uid);
     }),
   );
@@ -69,19 +93,18 @@ export function registerGoalsHandlers(bot: Bot): void {
         await ctx.reply("Формат: /save ID_цели сумма", { reply_markup: mainKeyboard });
         return;
       }
-      const goal = await contributeToGoal(uid, Number(m[1]), Number(m[2].replace(",", ".")));
+      const money = await moneyForInput(ctx, uid);
+      if (!money) return;
+      const goal = await contributeToGoal(uid, Number(m[1]), money.toGel(Number(m[2].replace(",", "."))));
       if (!goal) {
         await ctx.reply("Цель не найдена.", { reply_markup: mainKeyboard });
         return;
       }
       trackEvent(uid, "goal_contribute", "bot");
-      const text = formatGoalProgress({
-        title: goal.title,
-        savedGel: Number(goal.saved_gel),
-        targetGel: Number(goal.target_gel),
-        targetDate: goal.target_date,
+      await ctx.reply(goalLine(goal, goal.title, money), {
+        parse_mode: PARSE_MODE,
+        reply_markup: mainKeyboard,
       });
-      await ctx.reply(text, { parse_mode: PARSE_MODE, reply_markup: mainKeyboard });
       await announceProgress(ctx, uid);
     }),
   );

@@ -3,14 +3,13 @@ import { createTransaction, fetchCategoryOptions, undoTransaction } from "@/enti
 import type { TransactionType } from "@/entities/transaction";
 import { fetchSettings } from "@/entities/plan";
 import { Card, ChipRow, Hint, Icon, Status } from "@/shared/ui";
-import { CURRENCY_SIGN, formatMoney, type Currency } from "@/shared/lib/money";
+import { CURRENCIES, CURRENCY_SIGN, formatMoney, mainCurrency, type Currency } from "@/shared/lib/money";
 import { parseAmount, useAction } from "@/shared/lib/useAction";
 import { useAsync } from "@/shared/lib/useAsync";
 import { isValidAmount, nextStep, previousStep, type Step } from "./steps";
 
 const NEW_CATEGORY = "__new__";
 const NO_CATEGORY = "__none__";
-const ALL_CURRENCIES: Currency[] = ["GEL", "RUB", "USD"];
 
 const TITLE: Record<TransactionType, string> = { expense: "Новый расход", income: "Новый доход" };
 
@@ -22,7 +21,7 @@ export function AddTransaction({ type, onClose }: { type: TransactionType; onClo
   const settings = useAsync(fetchSettings);
   const categories = useAsync(() => fetchCategoryOptions(type));
   const [step, setStep] = useState<Step>("currency");
-  const [currency, setCurrency] = useState<Currency>("GEL");
+  const [currency, setCurrency] = useState<Currency>(mainCurrency);
   const [choice, setChoice] = useState<string>("");
   const [newName, setNewName] = useState("");
   const [amount, setAmount] = useState("");
@@ -91,7 +90,7 @@ export function AddTransaction({ type, onClose }: { type: TransactionType; onClo
           </Hint>
           <Status state={settings}>
             {(s) => {
-              const order = [s.displayCurrency, ...ALL_CURRENCIES.filter((c) => c !== s.displayCurrency)];
+              const order = [s.displayCurrency, ...CURRENCIES.filter((c) => c !== s.displayCurrency)];
               return (
                 <div className="segmented" role="radiogroup" aria-label="Валюта">
                   {order.map((c) => (

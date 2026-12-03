@@ -59,7 +59,7 @@ describe("exchanger factor", () => {
   it("keeps a round trip stable with the same effective rate", () => {
     const rates = (c: SupportedCurrency) => (c === "RUB" ? effectiveRateToGel(1 / 31, "RUB", 0.9) : 1);
     const gel = convertAmountBetween(1000, "RUB", "GEL", rates);
-    expect(gel).toBe(29.03);
-    expect(convertAmountBetween(gel!, "GEL", "RUB", rates)).toBeCloseTo(1000, -1);
+    expect(gel).toBe(29.0323);
+    expect(convertAmountBetween(gel!, "GEL", "RUB", rates)).toBeCloseTo(1000, 1);
   });
 });

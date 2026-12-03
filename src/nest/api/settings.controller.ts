@@ -1,5 +1,6 @@
 import { BadRequestException, Body, Controller, Get, Post, Put, UseGuards } from "@nestjs/common";
 import { isValidExchangeFactor } from "../../currencies";
+import { gelPerUnit } from "../../displayCurrency";
 import { eraseUserData } from "../../db/eraseUser";
 import { getUserSettings, updateUserSettings, type UserSettings } from "../../db/settings";
 import { REMIND_HOURS } from "../../eveningReminder";
@@ -11,6 +12,8 @@ function present(s: Awaited<ReturnType<typeof getUserSettings>>) {
   return {
     displayCurrency: s.displayCurrency,
     exchangeFactor: s.exchangeFactor,
+    /** GEL per 1 unit of the main currency at the user's rate; null — unknown, the app shows GEL. */
+    displayRateGel: gelPerUnit(s.displayCurrency, s.exchangeFactor),
     timezone: s.timezone,
     onboarded: s.onboardedAt !== null,
     remindEvening: s.remindEvening,

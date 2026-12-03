@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { applyBudget } from "@/entities/plan";
 import type { CategoryLimit, PlanSummary } from "@/entities/plan";
 import { Hint } from "@/shared/ui";
-import { formatGel } from "@/shared/lib/money";
+import { formatMoney, fromGel, mainCurrency, toGel } from "@/shared/lib/money";
 import { parseAmount, useAction } from "@/shared/lib/useAction";
 
 /** Шаг 7: лимиты на повседневные траты — стартовая точка, которую можно править. */
@@ -15,14 +15,14 @@ export function BudgetTemplatesStep({
   registerApply?: (apply: (() => Promise<unknown>) | null) => void;
 }) {
   const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries(summary.categoryLimits.map((l) => [l.category, String(l.limitGel)])),
+    Object.fromEntries(summary.categoryLimits.map((l) => [l.category, String(fromGel(l.limitGel))])),
   );
   const [applied, setApplied] = useState(false);
   const { error, busy, run } = useAction();
 
   const collect = (): CategoryLimit[] =>
     summary.categoryLimits
-      .map((l) => ({ category: l.category, limitGel: parseAmount(values[l.category] ?? "") }))
+      .map((l) => ({ category: l.category, limitGel: toGel(parseAmount(values[l.category] ?? "")) }))
       .filter((l) => l.limitGel > 0);
 
   useEffect(() => {
@@ -50,7 +50,7 @@ export function BudgetTemplatesStep({
 
   return (
     <>
-      <Hint example="свободно 1600 ₾: 20% откладываем, на остальное — по категориям (еда, транспорт…)">
+      <Hint example="20% свободных денег откладываем, на остальное — по категориям (еда, транспорт…)">
         Это лишь отправная точка, не правило. Поправьте суммы под себя и нажмите «Применить» — лимиты появятся
         во вкладке «Бюджет» на этот месяц.
       </Hint>
@@ -73,8 +73,8 @@ export function BudgetTemplatesStep({
         {applied ? "Применено ✓ (можно изменить и применить снова)" : "Применить лимиты"}
       </button>
       <p className="hint">
-        Суммы указаны в лари. Всего:{" "}
-        {formatGel(Object.values(values).reduce((s, v) => s + (parseAmount(v) || 0), 0))}
+        Суммы — в вашей основной валюте. Всего:{" "}
+        {formatMoney(Object.values(values).reduce((s, v) => s + (parseAmount(v) || 0), 0), mainCurrency())}
       </p>
       {error && (
         <p className="hint" role="alert">

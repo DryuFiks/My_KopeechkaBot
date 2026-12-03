@@ -4,7 +4,7 @@ import { AddLimitForm, LimitControls } from "@/features/edit-budget-limit";
 import { fetchSummary } from "@/entities/plan";
 import { DeleteCategory } from "@/features/delete-category";
 import { Card, ProgressBar, Status } from "@/shared/ui";
-import { formatGel, percent } from "@/shared/lib/money";
+import { formatMain, percent } from "@/shared/lib/money";
 import { useAsync } from "@/shared/lib/useAsync";
 
 function CategoryRow({ c, onChanged }: { c: BudgetCategory; onChanged: () => void }) {
@@ -15,8 +15,8 @@ function CategoryRow({ c, onChanged }: { c: BudgetCategory; onChanged: () => voi
       <div className="row">
         <span>{c.category ?? "Без категории"}</span>
         <b className={over ? "bad" : undefined}>
-          {formatGel(c.spentGel)}
-          {limit !== null && ` / ${formatGel(limit)}`}
+          {formatMain(c.spentGel)}
+          {limit !== null && ` / ${formatMain(limit)}`}
         </b>
       </div>
       {limit !== null && <ProgressBar value={percent(c.spentGel, limit)} label={over ? "лимит превышен" : undefined} />}
@@ -42,7 +42,7 @@ export function MonthLimits({ onChanged }: { onChanged: () => void }) {
             <Card title="Прогноз">
               <div className="row">
                 <span>К концу месяца</span>
-                <b>{formatGel(d.projectedExpenseGel)}</b>
+                <b>{formatMain(d.projectedExpenseGel)}</b>
               </div>
               {d.incomeGel > 0 && d.projectedExpenseGel > d.incomeGel && (
                 <p className="hint">При таком темпе расходы превысят доход месяца.</p>

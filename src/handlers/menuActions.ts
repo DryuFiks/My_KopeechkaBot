@@ -1,6 +1,7 @@
 import { Bot } from "grammy";
 import { pool, getSummaryForRange } from "../db";
 import { getUserSettings } from "../db/settings";
+import { moneyFor } from "../displayCurrency";
 import { mainKeyboard, paginationKeyboard } from "../keyboards";
 import { refreshRatesIfStale, getAllRateInfo } from "../currency";
 import { startAddFlow } from "./addFlow";
@@ -11,8 +12,8 @@ import { logger } from "../logger";
 import {
   escapeHtml,
   formatDateShort,
-  formatMoney,
   formatPeriodLabel,
+  formatRate,
   formatSignedAmount,
   paginate,
   renderScreen,
@@ -74,16 +75,17 @@ export function registerMenuActionHandlers(bot: Bot): void {
       const { from, to } = zonedMonthBoundaries(new Date(), settings.timezone);
       const summary = await getSummaryForRange(ctx.from.id, from, to);
       const split = suggestBudgetSplit(summary.income_gel);
+      const money = moneyFor(settings);
       const text = renderScreen({
         title: `Шаблон бюджета (50/30/20) — ${formatPeriodLabel(from, to)}`,
         lines:
           summary.income_gel > 0
             ? [
-                `На основе дохода за месяц: ${formatMoney(summary.income_gel, "GEL")}`,
+                `На основе дохода за месяц: ${money.format(summary.income_gel)}`,
                 "",
-                `Обязательные расходы (50%): ${formatMoney(split.essentialsGel, "GEL")}`,
-                `Повседневные траты (30%): ${formatMoney(split.discretionaryGel, "GEL")}`,
-                `Накопления (20%): ${formatMoney(split.savingsGel, "GEL")}`,
+                `Обязательные расходы (50%): ${money.format(split.essentialsGel)}`,
+                `Повседневные траты (30%): ${money.format(split.discretionaryGel)}`,
+                `Накопления (20%): ${money.format(split.savingsGel)}`,
                 "",
                 "Это лишь подсказка — задай свои лимиты через /budget Категория сумма.",
               ]
@@ -118,11 +120,11 @@ export function registerMenuActionHandlers(bot: Bot): void {
       const { exchangeFactor } = await getUserSettings(ctx.from.id);
       const lines = getAllRateInfo().flatMap((r) => {
         if (r.rateToGel === null) return [`${r.currency} → курс недоступен`];
-        const official = `${r.currency} → ${r.rateToGel.toFixed(4)} GEL${r.isFallback ? " ⚠️ кеш" : ""}`;
+        const official = `${formatRate(r.currency, r.rateToGel)}${r.isFallback ? " ⚠️ кеш" : ""}`;
         if (r.currency === "GEL" || exchangeFactor === 1) return [official];
         return [
           official,
-          `   обменник (×${exchangeFactor}): ${(r.rateToGel * exchangeFactor).toFixed(4)} GEL`,
+          `   обменник (×${exchangeFactor}): ${formatRate(r.currency, r.rateToGel * exchangeFactor)}`,
         ];
       });
       await editOrReply(ctx, renderScreen({ title: "Курсы валют (NBG)", lines }), {

@@ -12,6 +12,7 @@ import { fetchSettings } from "@/entities/plan";
 import { undoTransaction } from "@/entities/transaction";
 import { ActionToast, Status } from "@/shared/ui";
 import { useAsync } from "@/shared/lib/useAsync";
+import { useMainMoney } from "@/shared/lib/useMainMoney";
 import { useBackButton } from "@/shared/lib/useBackButton";
 import { haptic } from "@/shared/lib/telegram";
 import { ErrorBoundary } from "./ErrorBoundary";
@@ -94,6 +95,7 @@ function Tabs({ restartOnboarding }: { restartOnboarding: () => void }) {
 
 export function App() {
   const settings = useAsync(fetchSettings);
+  useMainMoney();
   return (
     <ErrorBoundary>
       <ProgressToasts />

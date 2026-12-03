@@ -10,6 +10,7 @@ import {
 import { listGoals } from "../../db/goals";
 import { getUserSettings } from "../../db/settings";
 import { projectMonthSpending } from "../../budgetRules";
+import { roundGel } from "../../currencies";
 import { zonedDayBoundaries, zonedMonthBoundaries } from "../../timezone";
 import { TelegramAuthGuard, WebUser } from "./auth.guard";
 import type { WebAppUser } from "../../telegramAuth";
@@ -64,7 +65,7 @@ export class FinanceController {
     if (!Number.isFinite(limit) || limit <= 0 || limit > 1e9) throw new BadRequestException("invalid limit");
     const settings = await getUserSettings(user.id);
     const { from } = zonedMonthBoundaries(new Date(), settings.timezone);
-    await setBudgetLimit(user.id, from, category(body.category), Math.round(limit * 100) / 100);
+    await setBudgetLimit(user.id, from, category(body.category), roundGel(limit));
     return { ok: true };
   }
 

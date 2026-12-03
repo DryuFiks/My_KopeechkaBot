@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Card } from "@/shared/ui";
 import { createGoal } from "@/entities/goal";
+import { mainSign, toGel } from "@/shared/lib/money";
 
 export function AddGoalForm({ onAdded }: { onAdded: () => void }) {
   const [title, setTitle] = useState("");
@@ -17,7 +18,7 @@ export function AddGoalForm({ onAdded }: { onAdded: () => void }) {
     try {
       await createGoal({
         title: title.trim(),
-        targetGel: Number(target.replace(",", ".")),
+        targetGel: toGel(Number(target.replace(",", "."))),
         targetDate: date || undefined,
       });
       setTitle("");
@@ -43,8 +44,8 @@ export function AddGoalForm({ onAdded }: { onAdded: () => void }) {
           required
         />
         <input
-          aria-label="Сумма цели, лари"
-          placeholder="Сумма, ₾"
+          aria-label={`Сумма цели, ${mainSign()}`}
+          placeholder={`Сумма, ${mainSign()}`}
           inputMode="decimal"
           value={target}
           onChange={(e) => setTarget(e.target.value)}

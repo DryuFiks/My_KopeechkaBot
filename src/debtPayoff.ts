@@ -4,6 +4,8 @@
 // cleared its freed-up payment automatically rolls into the next one because the budget
 // stays constant. The numbers are an estimate, not a bank statement.
 
+import { roundGel } from "./currencies";
+
 export type Strategy = "avalanche" | "snowball";
 
 export interface PayoffDebt {
@@ -29,7 +31,7 @@ export const MAX_MONTHS = 600;
 const round2 = (v: number): number => Math.round(v * 100) / 100;
 
 export function totalMinimums(debts: PayoffDebt[]): number {
-  return round2(debts.reduce((s, d) => s + (d.balanceGel > 0 ? d.minPaymentGel : 0), 0));
+  return roundGel(debts.reduce((s, d) => s + (d.balanceGel > 0 ? d.minPaymentGel : 0), 0));
 }
 
 export function simulatePayoff(

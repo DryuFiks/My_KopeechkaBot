@@ -85,19 +85,25 @@ before the first `await`** — this closes the double-tap/duplicate-update race 
 `flow:save` handler for the pattern; the same idempotency approach is used for `payrem:record` via
 a plain `Set<number>` guard in `features/payments.ts`).
 
-### Timezone and display-currency: presentation-only, never storage
+### Timezone and main currency: never change what is stored
 Transactions and every aggregate are always stored/summed in **GEL**. Two independent user
 preferences (`src/db/settings.ts`, lazy row — defaults in code until the user actually changes
-something) only affect *rendering*:
+something) only affect how data is shown and how typed input is read:
 - **Timezone** — `src/timezone.ts` (`zonedDayBoundaries`, `zonedMonthBoundaries`, `zonedToday`,
   `zonedDateBoundary`) is the *only* correct way to compute a day/month boundary for a user. Never
   construct boundaries with local `new Date(y, m, d)` in handler code — that's the server's
   timezone, not the user's. `period.ts` (dashboard/trend/stats periods) and payment due-day checks
   both go through this.
-- **Display currency** — `src/displayCurrency.ts`'s `toDisplayCurrency` converts a GEL amount for
-  showing on screen only (`/today`, `/month`, the dashboard); falls back to GEL with a note if the
-  target currency's rate is unavailable (never invents a number). Budget/stats/trend screens stay
-  GEL-only by design (limits are set in GEL).
+- **Main currency** (`display_currency`; GEL, KZT, TRY, RUB, USD) — every screen in the chat and the
+  mini app shows GEL values converted to it, and amounts without an explicit code (one-line input,
+  `/budget`, `/goal`, `/save`, limits/goals/debts in the app) are read in it and converted to GEL.
+  Bot: `moneyFor(settings)` / `userMoney(id)` (`src/displayCurrency.ts`) over the pure
+  `src/displayMoney.ts`; app: `shared/lib/money.ts` (`formatMain`, `toGel`, `fromGel`). Never print a
+  stored `*_gel` value with a hardcoded "GEL"/"₾". Unknown rate → shown in GEL with a note, and the
+  bot refuses amount input (never invents a number). Stored GEL keeps 4 decimals (`roundGel`) so a
+  tenge amount survives the round trip. Limits, goals and debts are fixed in GEL, so their value in
+  another main currency moves with the rate. A new currency = `src/currencies.ts`,
+  `webapp/src/shared/lib/money.ts` and a migration for the CHECK constraints (NBG must publish it).
 
 ### Pure-module split (important for testability)
 `src/db.ts` imports `pg` and throws at import time if `DATABASE_URL` is unset — so does anything

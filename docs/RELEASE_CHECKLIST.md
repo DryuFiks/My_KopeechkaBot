@@ -29,7 +29,8 @@
 - Быстрый ввод: `25 GEL тест` → категория → сохранение → остаток и кнопка «Отменить» → отменить.
 - `/today`, `/month` → суммы совпадают со здравым смыслом, под ответом кнопки меню.
 - `📋 Дашборд`, `📈 Статистика`, `📉 Тренд` → открываются, переключение периода работает.
-- `/settings` → смена валюты отображения и часового пояса, `/settings reset`.
+- `/settings` → выбрать KZT или TRY: `-5000 тест` записывается в этой валюте, `/today`, `/budget Еда 100000`,
+  статистика и мини-приложение показывают суммы в ней; смена часового пояса, `/settings reset`.
 - `/payments`, `/goal` → списки открываются, пауза/возобновление платежа работает.
 
 Мини-приложение (кнопка «Копеечка» у поля ввода):
@@ -77,6 +78,7 @@ MCP для ИИ-агентов (MKB-063):
 | `011_evening_reminder.sql` | `ALTER TABLE user_settings DROP COLUMN remind_evening, DROP COLUMN remind_hour, DROP COLUMN evening_notified` |
 | `012_weekly_digest.sql` | `ALTER TABLE user_settings DROP COLUMN weekly_digest, DROP COLUMN digest_notified` |
 | `013_debt_closed.sql` | `ALTER TABLE debts DROP COLUMN closed_at` (закрытые долги снова появятся в списке) |
+| `015_more_currencies.sql` | Не откатывать: старый код работает и с новыми ограничениями и точностью. Вернуть прежние CHECK можно, только если не осталось строк с KZT/TRY |
 
 ## Известные ограничения
 

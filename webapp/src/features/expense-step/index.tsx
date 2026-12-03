@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { addExpense, removeExpense } from "@/entities/plan";
 import type { PlanData } from "@/entities/plan";
 import { ChipRow, Hint, Icon } from "@/shared/ui";
-import { CURRENCY_SIGN, formatMoney, type Currency } from "@/shared/lib/money";
+import { CURRENCIES, CURRENCY_SIGN, formatMoney, type Currency } from "@/shared/lib/money";
 import { parseAmount, useAction } from "@/shared/lib/useAction";
 
 const NAMES = ["Аренда жилья", "Коммуналка", "Интернет и связь", "Транспорт", "Подписки"];
@@ -26,7 +26,7 @@ export function ExpenseStep({ plan, onChanged }: { plan: PlanData; onChanged: ()
 
   return (
     <>
-      <Hint example="аренда жилья 800 ₾; коммуналка 120 ₾; интернет 30 ₾">
+      <Hint example="аренда жилья, коммуналка, интернет">
         Платежи, которые нужно внести в любом случае. Еду и развлечения сюда не добавляйте — они появятся в
         бюджете. Кредиты и рассрочки лучше завести во вкладке «Долги»: их минимальные платежи мы учтём сами.
       </Hint>
@@ -72,7 +72,7 @@ export function ExpenseStep({ plan, onChanged }: { plan: PlanData; onChanged: ()
             value={currency}
             onChange={(e) => setCurrency(e.target.value as Currency)}
           >
-            {(["GEL", "RUB", "USD"] as Currency[]).map((c) => (
+            {CURRENCIES.map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>

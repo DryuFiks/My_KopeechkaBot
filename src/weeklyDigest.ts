@@ -1,7 +1,7 @@
 // Pure part of the weekly digest (MKB-058): when to send and what it says. No DB, no bot.
 // The scheduler and data gathering live in userReminders.ts.
 
-import { escapeHtml, formatMoney, renderScreen } from "./format";
+import { escapeHtml, inGel, renderScreen, type GelFormatter } from "./format";
 import { INACTIVE_AFTER_DAYS } from "./eveningReminder";
 
 export const DIGEST_WEEKDAY = 7; // Sunday (1 = Monday)
@@ -42,14 +42,14 @@ export function nearLimits(limits: DigestData["limits"]): DigestData["limits"] {
 }
 
 /** One practical line, chosen from the data — never a generic lecture. */
-export function digestTip(d: DigestData): string {
+export function digestTip(d: DigestData, money: GelFormatter = inGel): string {
   const over = nearLimits(d.limits).find((l) => l.spentGel > l.limitGel);
   if (over) return `«${over.category}» уже выше лимита месяца — до конца месяца можно держать её на паузе.`;
   if (d.prevWeekGel > 0 && d.weekGel > d.prevWeekGel * 1.2)
     return "Траты выросли больше чем на 20% — загляните, какая категория дала рост.";
   if (d.goal && d.goal.savedGel < d.goal.targetGel) {
     const left = d.goal.targetGel - d.goal.savedGel;
-    return `До цели «${d.goal.title}» осталось ${formatMoney(left, "GEL")} — даже небольшой взнос на этой неделе приблизит её.`;
+    return `До цели «${d.goal.title}» осталось ${money(left)} — даже небольшой взнос на этой неделе приблизит её.`;
   }
   return "Неделя ровная — так держать.";
 }
@@ -61,28 +61,23 @@ function change(week: number, prev: number): string {
   return pct > 0 ? ` (на ${pct}% больше прошлой)` : ` (на ${-pct}% меньше прошлой)`;
 }
 
-export function formatWeeklyDigest(d: DigestData): string {
-  const lines = [
-    `Траты за неделю: <b>${formatMoney(d.weekGel, "GEL")}</b>${change(d.weekGel, d.prevWeekGel)}`,
-  ];
+export function formatWeeklyDigest(d: DigestData, money: GelFormatter = inGel): string {
+  const lines = [`Траты за неделю: <b>${money(d.weekGel)}</b>${change(d.weekGel, d.prevWeekGel)}`];
   const top = d.topCategories.filter((c) => c.amountGel > 0).slice(0, 3);
   if (top.length > 0) {
     lines.push("", "Больше всего:");
-    for (const c of top)
-      lines.push(`• ${escapeHtml(c.category ?? "Без категории")} — ${formatMoney(c.amountGel, "GEL")}`);
+    for (const c of top) lines.push(`• ${escapeHtml(c.category ?? "Без категории")} — ${money(c.amountGel)}`);
   }
   const near = nearLimits(d.limits).slice(0, 3);
   if (near.length > 0) {
     lines.push("", "У лимита месяца:");
     for (const l of near)
-      lines.push(
-        `• ${escapeHtml(l.category)} — ${formatMoney(l.spentGel, "GEL")} из ${formatMoney(l.limitGel, "GEL")}`,
-      );
+      lines.push(`• ${escapeHtml(l.category)} — ${money(l.spentGel)} из ${money(l.limitGel)}`);
   }
   if (d.goal) {
     const pct = Math.min(100, Math.round((d.goal.savedGel / d.goal.targetGel) * 100));
     lines.push("", `Цель «${escapeHtml(d.goal.title)}»: ${pct}%`);
   }
-  lines.push("", `💡 ${escapeHtml(digestTip(d))}`);
+  lines.push("", `💡 ${escapeHtml(digestTip(d, money))}`);
   return renderScreen({ title: "📊 Итоги недели", lines });
 }

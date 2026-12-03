@@ -11,8 +11,9 @@ import {
   Put,
   UseGuards,
 } from "@nestjs/common";
-import { convertToGel, getRateInfo } from "../../currency";
-import { effectiveRateToGel } from "../../currencies";
+import { convertToGel } from "../../currency";
+import { roundGel } from "../../currencies";
+import { gelPerUnit } from "../../displayCurrency";
 import { getBalanceBefore, getSummaryForRange } from "../../db";
 import { listDebts } from "../../db/debts";
 import {
@@ -41,25 +42,15 @@ import { totalMinimums } from "../../debtPayoff";
 import { zonedDayBoundaries, zonedMonthBoundaries, zonedTodayIso } from "../../timezone";
 import { currentStreakDays } from "../../achievements";
 import { getRecordedDays } from "../../db/progress";
-import type { SupportedCurrency } from "../../currencies";
 import type { WebAppUser } from "../../telegramAuth";
 import { TelegramAuthGuard, WebUser } from "./auth.guard";
-import { currency, money, name, optionalDay } from "./validation";
-
-const round2 = (v: number): number => Math.round(v * 100) / 100;
+import { currency, gelAmount, money, name, optionalDay } from "./validation";
 
 async function monthContext(userId: number) {
   const settings = await getUserSettings(userId);
   const now = new Date();
   const month = zonedMonthBoundaries(now, settings.timezone);
   return { settings, now, month };
-}
-
-/** GEL value of one unit of the user's main currency at their exchanger rate; null if the rate is unknown. */
-function displayRateGel(cur: SupportedCurrency, factor: number): number | null {
-  if (cur === "GEL") return 1;
-  const official = getRateInfo(cur).rateToGel;
-  return official === null ? null : effectiveRateToGel(official, cur, factor);
 }
 
 @Controller("api/plan")
@@ -168,10 +159,10 @@ export class PlanController {
       return gel;
     };
 
-    const incomeGel = round2(plan.incomes.reduce((s, i) => s + toGel(i.expectedAmount, i.currency), 0));
+    const incomeGel = roundGel(plan.incomes.reduce((s, i) => s + toGel(i.expectedAmount, i.currency), 0));
     const plannedGel = plan.expenses.reduce((s, e) => s + toGel(e.amount, e.currency), 0);
     const debtMinimumsGel = totalMinimums(debts);
-    const mandatoryGel = round2(plannedGel + debtMinimumsGel);
+    const mandatoryGel = roundGel(plannedGel + debtMinimumsGel);
     const freeMonthGel = freeMoney(incomeGel, mandatoryGel);
 
     const daysInMonth = Math.round((month.to.getTime() - month.from.getTime()) / 86_400_000);
@@ -182,7 +173,7 @@ export class PlanController {
       (s, i) => s + (i.receivedThisMonth === null ? 0 : toGel(i.receivedThisMonth, i.currency)),
       0,
     );
-    const factIncomeGel = round2(Math.max(spent.income_gel, receiptsGel));
+    const factIncomeGel = roundGel(Math.max(spent.income_gel, receiptsGel));
     const allowance = (expenseSoFarGel: number) =>
       factAllowance({
         carryOverGel,
@@ -204,18 +195,18 @@ export class PlanController {
       carryOverGel,
       factIncomeGel,
       expenseGel: spent.expense_gel,
-      balanceGel: round2(carryOverGel + factIncomeGel - spent.expense_gel),
+      balanceGel: roundGel(carryOverGel + factIncomeGel - spent.expense_gel),
       mandatoryGel,
       debtMinimumsGel,
       freeMonthGel,
-      plannedPerDayGel: freeMonthGel > 0 ? round2(freeMonthGel / daysInMonth) : 0,
+      plannedPerDayGel: freeMonthGel > 0 ? roundGel(freeMonthGel / daysInMonth) : 0,
       daysLeft,
       today,
       day: dayProgress(dayStart.perDayGel, spentToday.expense_gel),
       // MKB-060: days in a row with an operation or a «трат не было» mark.
       streakDays: currentStreakDays(recordedDays, zonedTodayIso(settings.timezone, now)),
       ratesMissing,
-      displayRateGel: displayRateGel(settings.displayCurrency, settings.exchangeFactor),
+      displayRateGel: gelPerUnit(settings.displayCurrency, settings.exchangeFactor),
       goalTemplates: suggestGoalTemplates(mandatoryGel, freeMonthGel),
       categoryLimits: suggestCategoryLimits(freeMonthGel),
     };
@@ -232,7 +223,7 @@ export class PlanController {
     // Validate everything before writing anything, so a bad row never leaves a half-applied budget.
     const parsed = limits.map((l: Record<string, unknown>) => ({
       category: name(l?.category),
-      limitGel: money(l?.limitGel, { allowZero: false }),
+      limitGel: gelAmount(l?.limitGel, { allowZero: false }),
     }));
     for (const l of parsed) await setBudgetLimit(user.id, month.from, l.category, l.limitGel);
     return { applied: parsed.length };

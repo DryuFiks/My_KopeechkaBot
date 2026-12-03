@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { addIncome, markReceived, removeIncome } from "@/entities/plan";
 import type { Income, IncomeMode, PlanData } from "@/entities/plan";
 import { ChipRow, Hint, Icon } from "@/shared/ui";
-import { CURRENCY_SIGN, formatMoney, type Currency } from "@/shared/lib/money";
+import { CURRENCIES, CURRENCY_SIGN, formatMoney, type Currency } from "@/shared/lib/money";
 import { parseAmount, useAction } from "@/shared/lib/useAction";
 
 const NAMES = ["Работа", "Аренда квартиры", "Подработка", "Пособие/пенсия", "Другое"];
@@ -84,7 +84,7 @@ export function IncomeStep({ plan, onChanged }: { plan: PlanData; onChanged: () 
 
   return (
     <>
-      <Hint example="зарплата 3000 ₾; аренда квартиры 800 ₾; подработка от 500 до 1500 ₾">
+      <Hint example="зарплата — фиксированная сумма; подработка — «от и до»">
         Сколько приходит в обычный месяц. Нестабильный доход — выберите «От и до» или «По факту».
       </Hint>
 
@@ -141,7 +141,7 @@ export function IncomeStep({ plan, onChanged }: { plan: PlanData; onChanged: () 
             value={currency}
             onChange={(e) => setCurrency(e.target.value as Currency)}
           >
-            {(["GEL", "RUB", "USD"] as Currency[]).map((c) => (
+            {CURRENCIES.map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>

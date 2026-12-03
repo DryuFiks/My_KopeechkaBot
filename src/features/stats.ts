@@ -1,6 +1,8 @@
 import { Bot, InlineKeyboard } from "grammy";
 import { getExpenseCategoryTotals, getTransactionsByCategory } from "../db";
 import { getUserSettings } from "../db/settings";
+import { moneyFor } from "../displayCurrency";
+import { rateWarning } from "../displayMoney";
 import { paginationKeyboard } from "../keyboards";
 import { editOrReply } from "../editOrReply";
 import { renderShareList, formatShareRow, ShareRow } from "../charts";
@@ -35,9 +37,13 @@ export async function renderStatsScreen(userId: number, offset: number) {
   const { from, to } = periodRange("month", offset, new Date(), settings.timezone);
   const totals = await getExpenseCategoryTotals(userId, from, to);
   const rows = renderShareList(totals);
+  const money = moneyFor(settings);
+  const lines = rows.map((row) => formatShareRow(row, money.format));
+  const warning = rateWarning(money);
+  if (warning && rows.length > 0) lines.push(warning);
   const text = renderScreen({
     title: `Структура расходов — ${formatPeriodLabel(from, to)}`,
-    lines: rows.map(formatShareRow),
+    lines,
     emptyText: "За этот месяц расходов нет.",
   });
   return { text, keyboard: statsKeyboard(offset, rows) };

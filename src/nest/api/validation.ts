@@ -1,12 +1,22 @@
 import { BadRequestException } from "@nestjs/common";
-import { isSupportedCurrency, type SupportedCurrency } from "../../currencies";
+import { isSupportedCurrency, roundGel, type SupportedCurrency } from "../../currencies";
 
-export function money(value: unknown, { allowZero = true, max = 1e9 } = {}): number {
+function checked(value: unknown, { allowZero = true, max = 1e9 } = {}): number {
   const n = Number(value);
   if (value === null || value === "" || !Number.isFinite(n) || n < 0 || n > max || (!allowZero && n === 0)) {
     throw new BadRequestException("invalid amount");
   }
-  return Math.round(n * 100) / 100;
+  return n;
+}
+
+/** An amount in the currency the user typed it in: two decimals. */
+export function money(value: unknown, options: { allowZero?: boolean; max?: number } = {}): number {
+  return Math.round(checked(value, options) * 100) / 100;
+}
+
+/** An amount the client already converted to GEL (limits): keeps the storage precision. */
+export function gelAmount(value: unknown, options: { allowZero?: boolean; max?: number } = {}): number {
+  return roundGel(checked(value, options));
 }
 
 export function optionalMoney(value: unknown): number | null {

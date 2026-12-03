@@ -6,6 +6,8 @@ import { useAction } from "@/shared/lib/useAction";
 
 const CURRENCIES: { code: Currency; label: string }[] = [
   { code: "GEL", label: "₾ Лари" },
+  { code: "KZT", label: "₸ Тенге" },
+  { code: "TRY", label: "₺ Лиры" },
   { code: "RUB", label: "₽ Рубли" },
   { code: "USD", label: "$ Доллары" },
 ];
@@ -16,8 +18,9 @@ export function CurrencyStep({ settings, onChanged }: { settings: Settings; onCh
   const { error, busy, run } = useAction(onChanged);
   return (
     <>
-      <Hint example="вы живёте в Грузии и тратите в лари — выберите ₾, даже если доход приходит в рублях">
-        Основная валюта — в ней показываются суммы. Доходы можно вводить в любой валюте, мы пересчитаем.
+      <Hint example="живёте в Казахстане и тратите в тенге — выберите ₸, даже если доход приходит в долларах">
+        Основная валюта — в ней показываются все суммы, задаются лимиты и цели. Доходы и траты можно вводить в
+        любой валюте, мы пересчитаем по курсу Нацбанка Грузии.
       </Hint>
       <div className="segmented" role="radiogroup" aria-label="Основная валюта">
         {CURRENCIES.map((c) => (
@@ -34,9 +37,9 @@ export function CurrencyStep({ settings, onChanged }: { settings: Settings; onCh
         ))}
       </div>
 
-      <Hint example="официальный курс 31 ₽ за ₾, обменник даёт на 10% меньше — ставим ×0,9">
-        В обменнике курс хуже официального. Коэффициент уменьшает, сколько лари вы получаете за рубли и
-        доллары.
+      <Hint example="обменник даёт лари за вашу валюту на 10% меньше официального курса — ставим ×0,9">
+        В обменнике курс хуже официального. Коэффициент уменьшает, сколько лари вы получаете за другую
+        валюту.
       </Hint>
       <div className="segmented" role="radiogroup" aria-label="Коэффициент обменника">
         {FACTORS.map((f) => (

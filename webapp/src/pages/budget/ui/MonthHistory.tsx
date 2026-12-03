@@ -3,7 +3,7 @@ import { fetchHistory, fetchHistoryMonth, pickMonth, type HistoryMonth } from "@
 import { BarChart, Card, DonutChart, donutColor, EmptyState, Status } from "@/shared/ui";
 import { MonthTransactions } from "./MonthTransactions";
 import { monthLabel } from "@/shared/lib/date";
-import { formatGel, percent } from "@/shared/lib/money";
+import { formatMain, percent } from "@/shared/lib/money";
 import { useAsync } from "@/shared/lib/useAsync";
 
 function Delta({ now, before }: { now: number; before: number | undefined }) {
@@ -12,7 +12,7 @@ function Delta({ now, before }: { now: number; before: number | undefined }) {
   if (Math.abs(diff) < 0.005) return null;
   return (
     <span className={`spend-delta${diff > 0 ? " bad" : ""}`} title="К прошлому месяцу">
-      {diff > 0 ? "↑" : "↓"} {formatGel(Math.abs(diff))}
+      {diff > 0 ? "↑" : "↓"} {formatMain(Math.abs(diff))}
     </span>
   );
 }
@@ -25,7 +25,7 @@ function MonthView({ month, previous }: { month: string; previous?: HistoryMonth
       {(d) => (
         <>
           <div className="spend-total">
-            <b>{formatGel(d.expenseGel)}</b>
+            <b>{formatMain(d.expenseGel)}</b>
             <Delta now={d.expenseGel} before={previous?.expenseGel} />
           </div>
           <p className="hint">Траты</p>
@@ -61,18 +61,18 @@ function MonthView({ month, previous }: { month: string; previous?: HistoryMonth
                   <span className="cat-dot" style={{ background: donutColor(i) }} />
                   {c.category ?? "Без категории"} <small>{percent(c.amountGel, d.expenseGel)}%</small>
                 </span>
-                <b>{formatGel(c.amountGel)}</b>
+                <b>{formatMain(c.amountGel)}</b>
               </div>
             ))}
           </Card>
           <Card title="Итоги месяца">
             <div className="month-summary">
               <span>Остаток с прошлых</span>
-              <b>{formatGel(d.openingGel)}</b>
+              <b>{formatMain(d.openingGel)}</b>
               <span>Доход</span>
-              <b>{formatGel(d.incomeGel)}</b>
+              <b>{formatMain(d.incomeGel)}</b>
               <span>Остаток на конец</span>
-              <b className={d.closingGel < 0 ? "bad" : undefined}>{formatGel(d.closingGel)}</b>
+              <b className={d.closingGel < 0 ? "bad" : undefined}>{formatMain(d.closingGel)}</b>
             </div>
           </Card>
           <MonthTransactions month={month} onChanged={state.reload} />

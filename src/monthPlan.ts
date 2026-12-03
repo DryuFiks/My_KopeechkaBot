@@ -2,6 +2,7 @@
 // Everything here works in a single currency (GEL) — callers convert first. The numbers are
 // estimates that help the user plan; they never feed back into stored transactions.
 
+import { roundGel } from "./currencies";
 import { zonedDayBoundaries, zonedMonthBoundaries } from "./timezone";
 
 const DAY_MS = 86_400_000;
@@ -48,7 +49,7 @@ export function daysLeftInMonth(now: Date, timeZone: string): number {
 }
 
 export function freeMoney(incomeGel: number, mandatoryGel: number): number {
-  return round2(incomeGel - mandatoryGel);
+  return roundGel(incomeGel - mandatoryGel);
 }
 
 export type AllowanceStatus = "ok" | "tight" | "over";
@@ -76,7 +77,7 @@ export function todayAllowance(params: {
   daysInMonth: number;
 }): TodayAllowance {
   const { incomeGel, mandatoryGel, expenseSoFarGel, daysLeft, daysInMonth } = params;
-  const remainingGel = round2(incomeGel - Math.max(mandatoryGel, expenseSoFarGel));
+  const remainingGel = roundGel(incomeGel - Math.max(mandatoryGel, expenseSoFarGel));
   const perDayGel = remainingGel > 0 ? round2(remainingGel / Math.max(1, daysLeft)) : 0;
   const plannedPerDay = Math.max(0, incomeGel - mandatoryGel) / Math.max(1, daysInMonth);
   const status: AllowanceStatus =
@@ -100,7 +101,7 @@ export function factAllowance(params: {
 }): TodayAllowance {
   const { carryOverGel, factIncomeGel, plannedIncomeGel, mandatoryGel, expenseSoFarGel } = params;
   const available = carryOverGel + factIncomeGel;
-  const remainingGel = round2(available - Math.max(mandatoryGel, expenseSoFarGel));
+  const remainingGel = roundGel(available - Math.max(mandatoryGel, expenseSoFarGel));
   const perDayGel = remainingGel > 0 ? round2(remainingGel / Math.max(1, params.daysLeft)) : 0;
   const plannedPerDay =
     Math.max(0, Math.max(plannedIncomeGel, available) - mandatoryGel) / Math.max(1, params.daysInMonth);
@@ -125,10 +126,10 @@ export interface DayProgress {
  * month as factAllowance does when called with today's spending included.
  */
 export function dayProgress(dayStartAllowanceGel: number, spentTodayGel: number): DayProgress {
-  const allowanceGel = round2(Math.max(0, dayStartAllowanceGel));
-  const spentGel = round2(Math.max(0, spentTodayGel));
+  const allowanceGel = roundGel(Math.max(0, dayStartAllowanceGel));
+  const spentGel = roundGel(Math.max(0, spentTodayGel));
   const share = allowanceGel > 0 ? Math.min(1, spentGel / allowanceGel) : spentGel > 0 ? 1 : 0;
-  return { allowanceGel, spentGel, leftGel: round2(allowanceGel - spentGel), share: round2(share) };
+  return { allowanceGel, spentGel, leftGel: roundGel(allowanceGel - spentGel), share: round2(share) };
 }
 
 export interface GoalTemplate {

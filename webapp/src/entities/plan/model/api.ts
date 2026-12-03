@@ -1,5 +1,5 @@
 import { api } from "@/shared/api/client";
-import type { Currency } from "@/shared/lib/money";
+import { setMainMoney, type Currency } from "@/shared/lib/money";
 
 export type IncomeMode = "fixed" | "range" | "actual";
 
@@ -79,6 +79,7 @@ export interface CategoryLimit {
 export interface Settings {
   displayCurrency: Currency;
   exchangeFactor: number;
+  displayRateGel: number | null;
   timezone: string;
   onboarded: boolean;
   /** Вечернее напоминание «записать траты?» (MKB-057); по умолчанию выключено. */
@@ -110,7 +111,16 @@ export interface NewExpense {
 }
 
 export const fetchPlan = () => api.get<PlanData>("/plan");
-export const fetchSummary = () => api.get<PlanSummary>("/plan/summary");
+/** Любой ответ с курсом основной валюты обновляет то, как показываются суммы. */
+async function withMainMoney<T extends { displayCurrency: Currency; displayRateGel: number | null }>(
+  request: Promise<T>,
+): Promise<T> {
+  const data = await request;
+  setMainMoney(data.displayCurrency, data.displayRateGel);
+  return data;
+}
+
+export const fetchSummary = () => withMainMoney(api.get<PlanSummary>("/plan/summary"));
 export const addIncome = (i: NewIncome) => api.post<Income>("/plan/income", i);
 export const removeIncome = (id: number) => api.delete<{ deleted: boolean }>(`/plan/income/${id}`);
 export const markReceived = (id: number, amount: number) =>
@@ -118,10 +128,10 @@ export const markReceived = (id: number, amount: number) =>
 export const addExpense = (e: NewExpense) => api.post<PlannedExpense>("/plan/expense", e);
 export const removeExpense = (id: number) => api.delete<{ deleted: boolean }>(`/plan/expense/${id}`);
 
-export const fetchSettings = () => api.get<Settings>("/settings");
-export const updateSettings = (patch: SettingsPatch) => api.put<Settings>("/settings", patch);
-export const completeOnboarding = () => api.post<Settings>("/onboarding/complete", {});
+export const fetchSettings = () => withMainMoney(api.get<Settings>("/settings"));
+export const updateSettings = (patch: SettingsPatch) => withMainMoney(api.put<Settings>("/settings", patch));
+export const completeOnboarding = () => withMainMoney(api.post<Settings>("/onboarding/complete", {}));
 export const applyBudget = (limits: CategoryLimit[]) =>
   api.post<{ applied: number }>("/plan/apply-budget", { limits });
 export const eraseAccount = () => api.post<{ removed: number }>("/account/erase", { confirm: true });
-export const resetOnboarding = () => api.post<Settings>("/onboarding/reset", {});
+export const resetOnboarding = () => withMainMoney(api.post<Settings>("/onboarding/reset", {}));

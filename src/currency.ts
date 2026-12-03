@@ -9,6 +9,7 @@ import {
   convertAmountBetween,
   effectiveRateToGel,
   isSupportedCurrency,
+  roundGel,
   SUPPORTED_CURRENCIES,
   SupportedCurrency,
 } from "./currencies";
@@ -171,7 +172,7 @@ export function getAllRateInfo(): RateInfo[] {
 export function convertToGel(amount: number, currency: SupportedCurrency, factor = 1): number | null {
   const info = getRateInfo(currency);
   if (info.rateToGel === null) return null;
-  return Math.round(amount * effectiveRateToGel(info.rateToGel, currency, factor) * 100) / 100;
+  return roundGel(amount * effectiveRateToGel(info.rateToGel, currency, factor));
 }
 
 /** Converts an amount from one supported currency to another using the live rate cache. */

@@ -3,6 +3,7 @@ import { deleteTransactionById, getBalanceOverview, insertTransaction } from "..
 import { cancelKeyboard, flowConfirmKeyboard, mainKeyboard, undoKeyboard } from "../keyboards";
 import { convertToGel, refreshRatesIfStale } from "../currency";
 import { getUserSettings } from "../db/settings";
+import { userMoney } from "../displayCurrency";
 import { trackEvent } from "../db/events";
 import { announceProgress } from "../features/progress";
 import { parseAmountLine, parseBareAmount, parseTransactionMessage, isParseError } from "../parser";
@@ -57,7 +58,7 @@ export function registerTextFlowHandlers(bot: Bot): void {
             return;
           }
           // Still understand the classic one-liner ("25 gel еда обед") at this step.
-          const parsed = parseAmountLine(text);
+          const parsed = parseAmountLine(text, flow.currency);
           if (isParseError(parsed)) {
             await ctx.reply(bare.error, { reply_markup: cancelKeyboard });
             return;
@@ -86,13 +87,13 @@ export function registerTextFlowHandlers(bot: Bot): void {
       }
 
       // No active wizard — keep the classic one-line format working as a quick path.
-      const parsed = parseTransactionMessage(text);
+      const { displayCurrency, exchangeFactor } = await getUserSettings(uid);
+      const parsed = parseTransactionMessage(text, displayCurrency);
       if (isParseError(parsed)) {
         await ctx.reply(parsed.error, { reply_markup: mainKeyboard });
         return;
       }
       await refreshRatesIfStale();
-      const { exchangeFactor } = await getUserSettings(uid);
       const gel = convertToGel(parsed.amount, parsed.currency, exchangeFactor);
       const saved = await insertTransaction({
         userId: uid,
@@ -178,10 +179,10 @@ export function registerTextFlowHandlers(bot: Bot): void {
       });
       trackEvent(uid, "tx_created", "bot");
 
-      const overview = await getBalanceOverview(uid);
+      const [overview, money] = await Promise.all([getBalanceOverview(uid), userMoney(uid)]);
       const text = [
         `${formatSignedAmount(flow.type, flow.amount, flow.currency)} сохранено.`,
-        formatBalanceOverview(overview),
+        formatBalanceOverview(overview, money.format),
       ].join("\n\n");
       await ctx.answerCallbackQuery({ text: "Сохранено" });
       await ctx

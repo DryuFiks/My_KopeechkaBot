@@ -1,5 +1,6 @@
 import { pool } from "../db";
 import type { CategoryKind } from "../budgetRules";
+import { roundGel } from "../currencies";
 
 export interface BudgetCategoryReport {
   category: string | null;
@@ -110,7 +111,7 @@ export async function getBudgetRemainingForRange(
     }
     cursor = monthEnd;
   }
-  return hasAnyBudget ? Math.round(total * 100) / 100 : null;
+  return hasAnyBudget ? roundGel(total) : null;
 }
 
 /**
