@@ -2,6 +2,10 @@ import { pool } from "../db";
 import type { CategoryKind } from "../budgetRules";
 import { roundGel } from "../currencies";
 import { monthsInRange, previousMonthStart } from "../period";
+import { zonedMonthKey } from "../timezone";
+
+// `month` parameters are zonedMonthKey() strings; spending is bounded by separate instants — one SQL
+// parameter for both would be typed as DATE and cut spending at the DB session's midnight.
 
 export interface BudgetCategoryReport {
   category: string | null;
@@ -45,13 +49,13 @@ export async function getBudgetReport(
      FULL OUTER JOIN (
        SELECT category, SUM(amount_gel) AS spent
        FROM transactions
-       WHERE user_id = $1 AND type = 'expense' AND created_at >= $2 AND created_at < $3
+       WHERE user_id = $1 AND type = 'expense' AND created_at >= $3 AND created_at < $4
        GROUP BY category
      ) agg ON agg.category = b.category
      LEFT JOIN categories c
        ON c.user_id = $1 AND c.type = 'expense' AND c.name = COALESCE(b.category, agg.category)
      ORDER BY category NULLS LAST`,
-    [userId, from, to],
+    [userId, zonedMonthKey(from, timeZone), from, to],
   );
 
   const rolloverCategories = current.rows.filter((row) => row.rollover && row.category !== null);
@@ -68,10 +72,10 @@ export async function getBudgetReport(
        FULL OUTER JOIN (
          SELECT category, SUM(amount_gel) AS spent
          FROM transactions
-         WHERE user_id = $1 AND type = 'expense' AND created_at >= $2 AND created_at < $3
+         WHERE user_id = $1 AND type = 'expense' AND created_at >= $3 AND created_at < $4
          GROUP BY category
        ) agg ON agg.category = b.category`,
-      [userId, prevFrom, from],
+      [userId, zonedMonthKey(prevFrom, timeZone), prevFrom, from],
     );
     for (const row of prev.rows) {
       if (row.category) prevLeftover.set(row.category, parseFloat(row.leftover));
@@ -125,8 +129,8 @@ export async function getBudgetRemainingForRange(
  */
 export async function copyLimitsFromPreviousMonth(
   userId: number,
-  month: Date,
-  prevMonth: Date,
+  month: string,
+  prevMonth: string,
 ): Promise<void> {
   await pool.query(
     `INSERT INTO budgets(user_id,month,category,limit_gel,rollover)
@@ -141,7 +145,7 @@ export async function copyLimitsFromPreviousMonth(
 /** Creates or replaces this month's limit; keeps an existing rollover flag untouched. */
 export async function setBudgetLimit(
   userId: number,
-  month: Date,
+  month: string,
   category: string,
   limitGel: number,
 ): Promise<void> {
@@ -153,7 +157,7 @@ export async function setBudgetLimit(
 }
 
 /** Returns false when there was no such limit (already removed) — not an error. */
-export async function deleteBudgetLimit(userId: number, month: Date, category: string): Promise<boolean> {
+export async function deleteBudgetLimit(userId: number, month: string, category: string): Promise<boolean> {
   const r = await pool.query("DELETE FROM budgets WHERE user_id=$1 AND month=$2 AND category=$3", [
     userId,
     month,
@@ -165,7 +169,7 @@ export async function deleteBudgetLimit(userId: number, month: Date, category: s
 /** Returns false when no limit exists yet for the category (a rollover needs a limit first). */
 export async function setBudgetRollover(
   userId: number,
-  month: Date,
+  month: string,
   category: string,
   enabled: boolean,
 ): Promise<boolean> {

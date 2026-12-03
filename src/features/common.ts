@@ -13,7 +13,7 @@ import {
   type GelFormatter,
 } from "../format";
 import { renderBarRow } from "../charts";
-import { zonedMonthBoundaries } from "../timezone";
+import { zonedMonthBoundaries, zonedMonthKey } from "../timezone";
 import { CATEGORY_KIND_LABEL, CATEGORY_KIND_ORDER } from "../budgetRules";
 import type { BudgetCategoryReport } from "../db/budget";
 import type { TransactionType } from "../parser";
@@ -30,7 +30,7 @@ export type Flow = {
 };
 
 export const flows = new Map<number, Flow>();
-export const monthStart = (timeZone = "Asia/Tbilisi") => zonedMonthBoundaries(new Date(), timeZone).from;
+export const currentMonthKey = (timeZone: string) => zonedMonthKey(new Date(), timeZone);
 
 /** Bar + the exact plan/fact/deviation line underneath it — the bar alone is never the only source of truth. */
 function formatBudgetRowWithBar(row: BudgetCategoryReport, money: GelFormatter): string[] {

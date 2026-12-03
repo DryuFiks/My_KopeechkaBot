@@ -90,6 +90,15 @@ export function zonedMonthBoundaries(date: Date, timeZone: string): DateRange {
   return { from, to };
 }
 
+/**
+ * Key of the calendar month containing `date` in `timeZone`, as "YYYY-MM-01" — the value of
+ * month-keyed DATE columns. A string on purpose: node-pg turns a Date into a day in the server
+ * process's timezone.
+ */
+export function zonedMonthKey(date: Date, timeZone: string): string {
+  return `${zonedTodayIso(timeZone, date).slice(0, 7)}-01`;
+}
+
 /** Today's date as "YYYY-MM-DD" in `timeZone` — for "already sent today" marks. */
 export function zonedTodayIso(timeZone: string, date = new Date()): string {
   const { year, month, day } = getZonedParts(date, timeZone);

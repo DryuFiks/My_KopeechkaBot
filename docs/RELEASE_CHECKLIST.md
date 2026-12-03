@@ -79,6 +79,7 @@ MCP для ИИ-агентов (MKB-063):
 | `012_weekly_digest.sql` | `ALTER TABLE user_settings DROP COLUMN weekly_digest, DROP COLUMN digest_notified` |
 | `013_debt_closed.sql` | `ALTER TABLE debts DROP COLUMN closed_at` (закрытые долги снова появятся в списке) |
 | `015_more_currencies.sql` | Не откатывать: старый код работает и с новыми ограничениями и точностью. Вернуть прежние CHECK можно, только если не осталось строк с KZT/TRY |
+| `016_month_keys.sql` | Старый код на UTC-сервере не увидит лимиты и отметки дохода тех, кто восточнее UTC. После отката кода выполнить для `budgets` и для `income_receipts`: `UPDATE budgets b SET month = ((b.month::timestamp AT TIME ZONE COALESCE((SELECT timezone FROM user_settings s WHERE s.user_id = b.user_id), 'Asia/Tbilisi')) AT TIME ZONE 'UTC')::date WHERE EXTRACT(DAY FROM b.month) = 1`. Удалённые дубли вернуть можно только из дампа |
 
 ## Известные ограничения
 
