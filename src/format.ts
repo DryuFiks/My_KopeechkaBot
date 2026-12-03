@@ -3,7 +3,7 @@
 // being embedded in a reply, so brackets/asterisks/underscores in notes
 // never break the markup.
 
-import { zonedToday } from "./timezone";
+import { getZonedParts, zonedToday, zonedTodayIso } from "./timezone";
 
 export function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -37,9 +37,26 @@ export function formatRate(currency: string, rateToGel: number): string {
   return `${units === 1 ? "" : `${units} `}${currency} → ${(rateToGel * units).toFixed(4)} GEL`;
 }
 
-/** "2026-03-05 14:30" — the one date/time format used across screens and exports. */
-export function formatDateShort(date: Date): string {
-  return date.toISOString().slice(0, 16).replace("T", " ");
+const pad2 = (value: number): string => String(value).padStart(2, "0");
+
+function isoDay({ year, month, day }: { year: number; month: number; day: number }): string {
+  return `${year}-${pad2(month)}-${pad2(day)}`;
+}
+
+/** "2026-03-05 14:30" on the user's clock — the one date/time format used across screens. */
+export function formatDateShort(date: Date, timeZone: string): string {
+  const parts = getZonedParts(date, timeZone);
+  return `${isoDay(parts)} ${pad2(parts.hour)}:${pad2(parts.minute)}`;
+}
+
+/** "2026-03-05T14:30:07+04:00" for exports: the user's clock, with the offset keeping the instant exact. */
+export function formatIsoWithOffset(date: Date, timeZone: string): string {
+  const p = getZonedParts(date, timeZone);
+  const wallClockAsUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+  const offset = Math.round((wallClockAsUtc - date.getTime()) / 60_000);
+  const abs = Math.abs(offset);
+  const suffix = `${offset < 0 ? "-" : "+"}${pad2(Math.floor(abs / 60))}:${pad2(abs % 60)}`;
+  return `${isoDay(p)}T${pad2(p.hour)}:${pad2(p.minute)}:${pad2(p.second)}${suffix}`;
 }
 
 /** A change in currency, always signed: "+50.00 GEL", "-20.00 GEL", "0.00 GEL". */
@@ -92,12 +109,12 @@ const RU_MONTHS_NOMINATIVE = [
 
 /** `month` is 1–12, as zonedToday returns it. */
 function formatCalendarDate({ year, month, day }: { year: number; month: number; day: number }): string {
-  return `${String(day).padStart(2, "0")}.${String(month).padStart(2, "0")}.${year}`;
+  return `${pad2(day)}.${pad2(month)}.${year}`;
 }
 
 /** For a DATE column, which pg returns as server-local midnight: its local parts are the stored date. */
-function formatShortDate(date: Date): string {
-  return formatCalendarDate({ year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate() });
+function dateColumnParts(date: Date): { year: number; month: number; day: number } {
+  return { year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate() };
 }
 
 /**
@@ -195,18 +212,15 @@ export interface GoalProgressLike {
   targetDate: Date | null;
 }
 
-function isoDate(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
 /**
  * One savings goal's progress line. The percent is capped at 100% for display even if
  * contributions exceed the target — the underlying saved amount itself is never capped,
  * only how the ratio is shown. "Overdue" compares calendar dates only (not time-of-day),
- * since target_date is a date, not an instant.
+ * since target_date is a date, not an instant: the stored day against today in `timeZone`.
  */
 export function formatGoalProgress(
   goal: GoalProgressLike,
+  timeZone: string,
   today = new Date(),
   money: GelFormatter = inGel,
 ): string {
@@ -217,10 +231,11 @@ export function formatGoalProgress(
     return `${base} 🎉 цель достигнута`;
   }
   if (goal.targetDate) {
-    if (isoDate(goal.targetDate) < isoDate(today)) {
-      return `${base} ⏰ просрочено (срок был ${formatShortDate(goal.targetDate)})`;
+    const due = dateColumnParts(goal.targetDate);
+    if (isoDay(due) < zonedTodayIso(timeZone, today)) {
+      return `${base} ⏰ просрочено (срок был ${formatCalendarDate(due)})`;
     }
-    return `${base} · срок: ${formatShortDate(goal.targetDate)}`;
+    return `${base} · срок: ${formatCalendarDate(due)}`;
   }
   return base;
 }

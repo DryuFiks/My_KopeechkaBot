@@ -4,7 +4,7 @@ import { getUserSettings } from "../db/settings";
 import { refreshRatesIfStale } from "../currency";
 import { moneyFor } from "../displayCurrency";
 import { mainKeyboard } from "../keyboards";
-import { escapeHtml, formatMoney, PARSE_MODE } from "../format";
+import { escapeHtml, formatIsoWithOffset, formatMoney, PARSE_MODE } from "../format";
 import { currentMonthKey, showBudget } from "./common";
 import { renderStatsScreen } from "./stats";
 import { safe } from "../middleware/safe";
@@ -87,13 +87,14 @@ export function registerAnalyticsHandlers(bot: Bot): void {
         [uid],
       );
       const q = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-      const money = moneyFor(await getUserSettings(uid));
+      const settings = await getUserSettings(uid);
+      const money = moneyFor(settings);
       const inMain = (gel: string | null) => (gel === null ? null : money.fromGel(Number(gel)));
       const csv = [
         `date,type,amount,currency,category,note,amount_gel,amount_main,main_currency`,
         ...r.rows.map((x: any) =>
           [
-            x.created_at.toISOString(),
+            formatIsoWithOffset(x.created_at, settings.timezone),
             x.type,
             x.amount,
             x.currency,

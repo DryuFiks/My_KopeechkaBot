@@ -61,7 +61,7 @@ async function renderDashboard(userId: number, unit: PeriodUnit, offset: number)
   if (current.unconverted_count > 0) {
     lines.push(`⚠️ ${current.unconverted_count} операц. без курса — не учтены в суммах`);
   }
-  lines.push("", `Обновлено: ${formatDateShort(now)}`);
+  lines.push("", `Обновлено: ${formatDateShort(now, settings.timezone)}`);
 
   const text = renderScreen({ title: `Дашборд — ${formatPeriodLabel(from, to, settings.timezone)}`, lines });
   const keyboard = periodSwitchKeyboard("dash", unit, offset, "menu:analytics");

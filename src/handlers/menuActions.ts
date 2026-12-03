@@ -26,12 +26,13 @@ const HISTORY_PAGE_SIZE = 10;
 const HISTORY_FETCH_LIMIT = 50;
 
 async function renderHistoryPage(userId: number, page: number) {
+  const { timezone } = await getUserSettings(userId);
   const r = await pool.query(
     "SELECT * FROM transactions WHERE user_id=$1 ORDER BY created_at DESC,id DESC LIMIT $2",
     [userId, HISTORY_FETCH_LIMIT],
   );
   const lines = r.rows.map((x: any) =>
-    `${formatDateShort(new Date(x.created_at))}  ${formatSignedAmount(x.type, x.amount, x.currency)} ${escapeHtml(x.category ?? "")} ${escapeHtml(x.note ?? "")}`.trim(),
+    `${formatDateShort(new Date(x.created_at), timezone)}  ${formatSignedAmount(x.type, x.amount, x.currency)} ${escapeHtml(x.category ?? "")} ${escapeHtml(x.note ?? "")}`.trim(),
   );
   const paged = paginate(lines, page, HISTORY_PAGE_SIZE);
   const text = renderScreen({
