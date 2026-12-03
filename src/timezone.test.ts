@@ -3,6 +3,7 @@ import {
   isValidTimeZone,
   zonedDayBoundaries,
   zonedMonthBoundaries,
+  zonedMonthKey,
   zonedToday,
   zonedWeekday,
 } from "./timezone";
@@ -77,5 +78,20 @@ describe("zonedWeekday", () => {
     expect(zonedWeekday("Asia/Tbilisi", new Date("2026-11-07T21:30:00Z"))).toBe(7);
     expect(zonedWeekday("UTC", new Date("2026-11-07T21:30:00Z"))).toBe(6);
     expect(zonedWeekday("UTC", new Date("2026-11-09T00:00:00Z"))).toBe(1);
+  });
+});
+
+describe("zonedMonthKey", () => {
+  it("is the user's calendar month, whatever the UTC date of the instant", () => {
+    const instant = new Date("2026-11-30T21:00:00Z");
+    expect(zonedMonthKey(instant, "Asia/Tbilisi")).toBe("2026-12-01");
+    expect(zonedMonthKey(instant, "America/New_York")).toBe("2026-11-01");
+  });
+
+  it("gives the same key for the start of the user's month in any timezone", () => {
+    for (const timeZone of ["Pacific/Kiritimati", "Asia/Tbilisi", "UTC", "Pacific/Pago_Pago"]) {
+      const { from } = zonedMonthBoundaries(new Date("2027-01-15T12:00:00Z"), timeZone);
+      expect(zonedMonthKey(from, timeZone)).toBe("2027-01-01");
+    }
   });
 });

@@ -39,7 +39,7 @@ import {
   suggestGoalTemplates,
 } from "../../monthPlan";
 import { totalMinimums } from "../../debtPayoff";
-import { zonedDayBoundaries, zonedMonthBoundaries, zonedTodayIso } from "../../timezone";
+import { zonedDayBoundaries, zonedMonthBoundaries, zonedMonthKey, zonedTodayIso } from "../../timezone";
 import { currentStreakDays } from "../../achievements";
 import { getRecordedDays } from "../../db/progress";
 import type { WebAppUser } from "../../telegramAuth";
@@ -50,7 +50,7 @@ async function monthContext(userId: number) {
   const settings = await getUserSettings(userId);
   const now = new Date();
   const month = zonedMonthBoundaries(now, settings.timezone);
-  return { settings, now, month };
+  return { settings, now, month, monthKey: zonedMonthKey(now, settings.timezone) };
 }
 
 @Controller("api/plan")
@@ -59,11 +59,11 @@ export class PlanController {
   /** Raw plan: income sources with their expected amount this month, and mandatory expenses. */
   @Get()
   async plan(@WebUser() user: WebAppUser) {
-    const { settings, month } = await monthContext(user.id);
+    const { settings, monthKey } = await monthContext(user.id);
     const [sources, expenses, receipts] = await Promise.all([
       listIncomeSources(user.id),
       listPlannedExpenses(user.id),
-      listReceipts(user.id, month.from),
+      listReceipts(user.id, monthKey),
     ]);
     const incomes = sources.map((s) => {
       const mine = receipts.filter((r) => r.sourceId === s.id);
@@ -114,8 +114,8 @@ export class PlanController {
     @Param("id", ParseIntPipe) id: number,
     @Body() body: Record<string, unknown>,
   ) {
-    const { month } = await monthContext(user.id);
-    const ok = await upsertReceipt(user.id, id, month.from, money(body.amount));
+    const { monthKey } = await monthContext(user.id);
+    const ok = await upsertReceipt(user.id, id, monthKey, money(body.amount));
     if (!ok) throw new NotFoundException();
     return { ok: true };
   }
@@ -219,13 +219,13 @@ export class PlanController {
     if (!Array.isArray(limits) || limits.length === 0 || limits.length > 20) {
       throw new BadRequestException("invalid limits");
     }
-    const { month } = await monthContext(user.id);
+    const { monthKey } = await monthContext(user.id);
     // Validate everything before writing anything, so a bad row never leaves a half-applied budget.
     const parsed = limits.map((l: Record<string, unknown>) => ({
       category: name(l?.category),
       limitGel: gelAmount(l?.limitGel, { allowZero: false }),
     }));
-    for (const l of parsed) await setBudgetLimit(user.id, month.from, l.category, l.limitGel);
+    for (const l of parsed) await setBudgetLimit(user.id, monthKey, l.category, l.limitGel);
     return { applied: parsed.length };
   }
 }
