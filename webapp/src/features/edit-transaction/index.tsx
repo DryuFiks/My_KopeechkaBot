@@ -2,11 +2,10 @@ import { useEffect, useState } from "react";
 import { fetchCategoryOptions, undoTransaction, updateTransaction } from "@/entities/transaction";
 import type { HistoryTransaction } from "@/entities/history";
 import { Icon, Sheet } from "@/shared/ui";
-import { CURRENCY_SIGN, type Currency } from "@/shared/lib/money";
+import { CURRENCIES, CURRENCY_SIGN, type Currency } from "@/shared/lib/money";
 import { toDateString } from "@/shared/lib/date";
 import { parseAmount, useAction } from "@/shared/lib/useAction";
 
-const CURRENCIES: Currency[] = ["GEL", "RUB", "USD"];
 
 /**
  * Правка операции в шторке (MKB-053): сумма, валюта, категория, день, комментарий; удаление — со

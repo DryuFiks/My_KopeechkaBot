@@ -1,6 +1,6 @@
 import { Pool } from "pg";
 import type { TransactionType } from "./parser";
-import type { SupportedCurrency } from "./currencies";
+import { roundGel, type SupportedCurrency } from "./currencies";
 import { zonedDayBoundaries, zonedMonthBoundaries } from "./timezone";
 import { logger } from "./logger";
 import { poolErrorLevel } from "./poolErrorLevel";
@@ -101,7 +101,7 @@ export async function getSummaryForRange(userId: number, from: Date, to: Date): 
   return {
     income_gel: incomeGel,
     expense_gel: expenseGel,
-    balance_gel: Math.round((incomeGel - expenseGel) * 100) / 100,
+    balance_gel: roundGel(incomeGel - expenseGel),
     operation_count: parseInt(row.operation_count, 10),
     unconverted_count: parseInt(row.unconverted_count, 10),
   };
@@ -148,7 +148,7 @@ export async function getBalanceOverview(userId: number): Promise<BalanceOvervie
     [userId],
   );
   return {
-    totalGel: Math.round(parseFloat(gelResult.rows[0]?.total ?? "0") * 100) / 100,
+    totalGel: roundGel(parseFloat(gelResult.rows[0]?.total ?? "0")),
     unconvertedByCurrency: unconvertedResult.rows.map((row) => ({
       currency: row.currency,
       amount: parseFloat(row.amount),
@@ -165,7 +165,7 @@ export async function getBalanceBefore(userId: number, before: Date): Promise<nu
      WHERE user_id = $1 AND created_at < $2`,
     [userId, before],
   );
-  return Math.round(parseFloat(result.rows[0]?.total ?? "0") * 100) / 100;
+  return roundGel(parseFloat(result.rows[0]?.total ?? "0"));
 }
 
 /**

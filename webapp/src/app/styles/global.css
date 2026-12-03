@@ -60,7 +60,7 @@ h2 { font-size: var(--text-l); line-height: 1.25; margin: var(--space-5) 0 var(-
 @keyframes sheet-fade { from { background: transparent; } }
 .qa-amount { margin: var(--space-2) 0; text-align: center; font-size: 40px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .qa-amount--empty { color: var(--color-text-muted); }
-.qa-currencies { display: flex; justify-content: center; gap: var(--space-2); margin-bottom: var(--space-3); }
+.qa-currencies { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin-bottom: var(--space-3); }
 .qa-currencies .chip { padding: var(--space-1) var(--space-3); }
 .qa-currencies .chip.is-active { background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
 .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); margin: var(--space-2) 0 var(--space-3); }
@@ -90,7 +90,7 @@ button:active:not(:disabled) { transform: scale(0.98); }
 .center { display: flex; margin: 0 auto; }
 
 /* Переключатель вариантов */
-.segmented { display: flex; gap: var(--space-1); padding: 3px; margin-bottom: var(--space-3); background: var(--color-fill); border-radius: var(--radius-m); }
+.segmented { display: flex; flex-wrap: wrap; gap: var(--space-1); padding: 3px; margin-bottom: var(--space-3); background: var(--color-fill); border-radius: var(--radius-m); }
 .segmented button { flex: 1; padding: var(--space-2); border: 0; border-radius: var(--radius-s); background: none; color: var(--color-text); font-size: var(--text-s); }
 .segmented .is-active { background: var(--color-surface); box-shadow: var(--shadow-card); font-weight: 600; }
 

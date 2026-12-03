@@ -1,5 +1,20 @@
-import { describe, expect, it } from "vitest";
-import { formatGel, formatInDisplay, formatMoney, percent } from "./money";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  formatMain,
+  formatMoney,
+  fromGel,
+  mainCurrency,
+  percent,
+  setMainMoney,
+  subscribeMainMoney,
+  toGel,
+} from "./money";
+
+const NBSP = "\u00a0";
+/** ru-RU group separators are no-break spaces; compare on plain ones. */
+const plain = (s: string) => s.replace(/\s/g, " ");
+
+afterEach(() => setMainMoney("GEL", 1));
 
 describe("percent", () => {
   it("rounds and caps at 100", () => {
@@ -13,22 +28,35 @@ describe("percent", () => {
 });
 
 describe("formatting", () => {
-  it("always shows two decimals and the currency sign", () => {
-    expect(formatGel(5)).toContain("5,00");
-    expect(formatGel(5)).toContain("₾");
-    expect(formatMoney(5, "RUB")).toContain("₽");
+  it("shows two decimals and the currency sign, kept on one line", () => {
+    expect(formatMain(200.93)).toBe(`200,93${NBSP}₾`);
+    expect(formatMoney(5, "RUB")).toBe(`5,00${NBSP}₽`);
+    expect(formatMoney(5, "KZT")).toContain("₸");
+    expect(formatMoney(5, "TRY")).toContain("₺");
     expect(formatMoney(5, "USD")).toContain("$");
   });
-  it("keeps the number and the sign on one line (no-break space)", () => {
-    expect(formatGel(200.93)).toBe("200,93 ₾");
-    expect(formatMoney(5, "RUB")).toBe("5,00 ₽");
+});
+
+describe("main currency", () => {
+  it("converts stored GEL for display and typed amounts back to GEL", () => {
+    setMainMoney("KZT", 0.0051174);
+    expect(plain(formatMain(511.74))).toBe("100 000,00 ₸");
+    expect(fromGel(toGel(100000))).toBe(100000);
   });
-  it("converts GEL into the main currency at the given rate", () => {
-    expect(formatInDisplay(29.03, "RUB", 0.02903)).toContain("1");
-    expect(formatInDisplay(29.03, "RUB", 0.02903)).toContain("₽");
+
+  it("stays in GEL while the rate is unknown", () => {
+    setMainMoney("TRY", null);
+    expect(mainCurrency()).toBe("GEL");
+    expect(formatMain(10)).toContain("₾");
   });
-  it("falls back to GEL when the rate is unknown or the main currency is GEL", () => {
-    expect(formatInDisplay(10, "RUB", null)).toContain("₾");
-    expect(formatInDisplay(10, "GEL", 1)).toContain("₾");
+
+  it("notifies subscribers only when something changed", () => {
+    const notify = vi.fn();
+    const stop = subscribeMainMoney(notify);
+    setMainMoney("TRY", 0.0458);
+    setMainMoney("TRY", 0.0458);
+    stop();
+    setMainMoney("GEL", 1);
+    expect(notify).toHaveBeenCalledTimes(1);
   });
 });

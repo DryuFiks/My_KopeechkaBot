@@ -2,14 +2,13 @@ import { Bot } from "grammy";
 import { getSummaryForRange } from "../db";
 import { getBudgetRemainingForRange } from "../db/budget";
 import { getUserSettings } from "../db/settings";
-import { toDisplayCurrency } from "../displayCurrency";
-import type { SupportedCurrency } from "../currencies";
+import { moneyFor } from "../displayCurrency";
+import { rateWarning, type MainMoney } from "../displayMoney";
 import { periodSwitchKeyboard } from "../keyboards/period";
 import { editOrReply } from "../editOrReply";
 import {
   formatDateShort,
   formatDelta,
-  formatMoney,
   formatPercentDelta,
   formatPeriodLabel,
   renderScreen,
@@ -26,14 +25,11 @@ function formatKpiLine(
   label: string,
   currentGel: number,
   previousGel: number,
-  displayCurrency: SupportedCurrency,
-  factor: number,
+  money: MainMoney,
   suffix = "",
-): { line: string; fallback: boolean } {
-  const current = toDisplayCurrency(currentGel, displayCurrency, factor);
-  const delta = toDisplayCurrency(currentGel - previousGel, displayCurrency, factor);
-  const line = `${label}: ${formatMoney(current.amount, current.currency)} (${formatDelta(delta.amount, delta.currency)}, ${formatPercentDelta(currentGel, previousGel)}${suffix})`;
-  return { line, fallback: !current.ok || !delta.ok };
+): string {
+  const delta = formatDelta(money.fromGel(currentGel - previousGel), money.currency);
+  return `${label}: ${money.format(currentGel)} (${delta}, ${formatPercentDelta(currentGel, previousGel)}${suffix})`;
 }
 
 async function renderDashboard(userId: number, unit: PeriodUnit, offset: number) {
@@ -50,34 +46,18 @@ async function renderDashboard(userId: number, unit: PeriodUnit, offset: number)
 
   const netFlow = current.income_gel - current.expense_gel;
   const prevNetFlow = previous.income_gel - previous.expense_gel;
-  const dc = settings.displayCurrency;
-  const fx = settings.exchangeFactor;
-
-  const incomeKpi = formatKpiLine(
-    "Доходы",
-    current.income_gel,
-    previous.income_gel,
-    dc,
-    fx,
-    " к пред. периоду",
-  );
-  const expenseKpi = formatKpiLine("Расходы", current.expense_gel, previous.expense_gel, dc, fx);
-  const netKpi = formatKpiLine("Чистый поток", netFlow, prevNetFlow, dc, fx);
-  const budgetDisp = budgetRemaining === null ? null : toDisplayCurrency(budgetRemaining, dc, fx);
+  const money = moneyFor(settings);
 
   const lines = [
-    incomeKpi.line,
-    expenseKpi.line,
-    netKpi.line,
-    budgetDisp === null
+    formatKpiLine("Доходы", current.income_gel, previous.income_gel, money, " к пред. периоду"),
+    formatKpiLine("Расходы", current.expense_gel, previous.expense_gel, money),
+    formatKpiLine("Чистый поток", netFlow, prevNetFlow, money),
+    budgetRemaining === null
       ? "Остаток бюджета: лимиты не заданы"
-      : `Остаток бюджета: ${formatMoney(budgetDisp.amount, budgetDisp.currency)}`,
+      : `Остаток бюджета: ${money.format(budgetRemaining)}`,
   ];
-  const rateFallback =
-    incomeKpi.fallback || expenseKpi.fallback || netKpi.fallback || budgetDisp?.ok === false;
-  if (rateFallback) {
-    lines.push(`⚠️ Курс для отображения в ${dc} недоступен — суммы показаны в GEL`);
-  }
+  const warning = rateWarning(money);
+  if (warning) lines.push(warning);
   if (current.unconverted_count > 0) {
     lines.push(`⚠️ ${current.unconverted_count} операц. без курса — не учтены в суммах`);
   }

@@ -25,6 +25,16 @@ export function formatSignedAmount(
   return `${sign}${formatMoney(amount, currency)}`;
 }
 
+/** Renders a stored GEL amount; screens pass the user's main currency (displayMoney.ts). */
+export type GelFormatter = (amountGel: number) => string;
+export const inGel: GelFormatter = (amountGel) => formatMoney(amountGel, "GEL");
+
+/** One NBG rate line; cheap currencies are quoted per 100 units so the digits don't vanish. */
+export function formatRate(currency: string, rateToGel: number): string {
+  const units = rateToGel < 0.1 ? 100 : 1;
+  return `${units === 1 ? "" : `${units} `}${currency} → ${(rateToGel * units).toFixed(4)} GEL`;
+}
+
 /** "2026-03-05 14:30" — the one date/time format used across screens and exports. */
 export function formatDateShort(date: Date): string {
   return date.toISOString().slice(0, 16).replace("T", " ");
@@ -126,12 +136,12 @@ export interface BalanceOverviewLike {
  * user's transactions couldn't be converted to GEL, the GEL total is labelled as excluding
  * them, and their raw per-currency sums are listed separately instead of being folded in.
  */
-export function formatBalanceOverview(overview: BalanceOverviewLike): string {
+export function formatBalanceOverview(overview: BalanceOverviewLike, money: GelFormatter = inGel): string {
   const hasUnconverted = overview.unconvertedByCurrency.length > 0;
   const lines = [
     hasUnconverted
-      ? `Остаток (без валют без курса): ${formatMoney(overview.totalGel, "GEL")}`
-      : `Остаток: ${formatMoney(overview.totalGel, "GEL")}`,
+      ? `Остаток (без валют без курса): ${money(overview.totalGel)}`
+      : `Остаток: ${money(overview.totalGel)}`,
   ];
   for (const entry of overview.unconvertedByCurrency) {
     lines.push(`⚠️ Также есть операции без курса: ${formatMoney(entry.amount, entry.currency)}`);
@@ -152,9 +162,9 @@ export interface BudgetCategoryLike {
  * limit gets a description instead of a percentage. Deviation is shown in both currency
  * and percent, and stays neutral ("+50.00 GEL, +10%") rather than judgmental wording.
  */
-export function formatBudgetCategoryLine(row: BudgetCategoryLike): string {
+export function formatBudgetCategoryLine(row: BudgetCategoryLike, money: GelFormatter = inGel): string {
   const name = row.category ? escapeHtml(row.category) : "Без категории";
-  const spentText = formatMoney(row.spentGel, "GEL");
+  const spentText = money(row.spentGel);
 
   if (row.effectiveLimitGel === null) {
     return `${name}: ${spentText} (без лимита)`;
@@ -163,19 +173,19 @@ export function formatBudgetCategoryLine(row: BudgetCategoryLike): string {
   const limit = row.effectiveLimitGel;
   const rolloverNote =
     row.rollover && row.limitGel !== null && limit !== row.limitGel
-      ? ` [план ${formatMoney(row.limitGel, "GEL")} + перенос ${formatMoney(limit - row.limitGel, "GEL")}]`
+      ? ` [план ${money(row.limitGel)} + перенос ${money(limit - row.limitGel)}]`
       : "";
 
   if (limit === 0) {
     return row.spentGel === 0
-      ? `${name}: ${spentText} / ${formatMoney(0, "GEL")}`
-      : `${name}: ${spentText} при плане ${formatMoney(0, "GEL")}${rolloverNote}`;
+      ? `${name}: ${spentText} / ${money(0)}`
+      : `${name}: ${spentText} при плане ${money(0)}${rolloverNote}`;
   }
 
   const diff = row.spentGel - limit;
   const sign = diff > 0 ? "+" : "";
   const percent = Math.round((diff / limit) * 100);
-  return `${name}: ${spentText} / ${formatMoney(limit, "GEL")}${rolloverNote} (${sign}${formatMoney(diff, "GEL")}, ${sign}${percent}%)`;
+  return `${name}: ${spentText} / ${money(limit)}${rolloverNote} (${sign}${money(diff)}, ${sign}${percent}%)`;
 }
 
 export interface GoalProgressLike {
@@ -195,9 +205,13 @@ function isoDate(date: Date): string {
  * only how the ratio is shown. "Overdue" compares calendar dates only (not time-of-day),
  * since target_date is a date, not an instant.
  */
-export function formatGoalProgress(goal: GoalProgressLike, today = new Date()): string {
+export function formatGoalProgress(
+  goal: GoalProgressLike,
+  today = new Date(),
+  money: GelFormatter = inGel,
+): string {
   const percent = goal.targetGel > 0 ? Math.min(100, Math.round((goal.savedGel / goal.targetGel) * 100)) : 0;
-  const base = `${escapeHtml(goal.title)}: ${formatMoney(goal.savedGel, "GEL")} / ${formatMoney(goal.targetGel, "GEL")} (${percent}%)`;
+  const base = `${escapeHtml(goal.title)}: ${money(goal.savedGel)} / ${money(goal.targetGel)} (${percent}%)`;
 
   if (goal.targetGel > 0 && goal.savedGel >= goal.targetGel) {
     return `${base} 🎉 цель достигнута`;

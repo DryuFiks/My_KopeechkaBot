@@ -4,14 +4,22 @@ import { mainKeyboard } from "../keyboards";
 import { editOrReply } from "../editOrReply";
 import { renderScreen, PARSE_MODE } from "../format";
 import { isValidTimeZone } from "../timezone";
-import { SUPPORTED_CURRENCIES, SupportedCurrency, isValidExchangeFactor } from "../currencies";
+import {
+  CURRENCY_PATTERN,
+  SUPPORTED_CURRENCIES,
+  SupportedCurrency,
+  isValidExchangeFactor,
+} from "../currencies";
 import { safe, safeCallback } from "../middleware/safe";
+
+const CURRENCY_COMMAND = new RegExp(`^/settings\\s+currency\\s+(${CURRENCY_PATTERN})\\s*$`, "i");
 
 function settingsKeyboard(current: SupportedCurrency): InlineKeyboard {
   const keyboard = new InlineKeyboard();
-  for (const currency of SUPPORTED_CURRENCIES) {
+  SUPPORTED_CURRENCIES.forEach((currency, index) => {
+    if (index === 3) keyboard.row();
     keyboard.text(currency === current ? `• ${currency}` : currency, `settings:currency:${currency}`);
-  }
+  });
   return keyboard
     .row()
     .text("🔔 Напоминания о платежах: переключить", "settings:notify:toggle")
@@ -29,7 +37,7 @@ function settingsText(settings: UserSettings): string {
   return renderScreen({
     title: "Настройки",
     lines: [
-      `Валюта отображения: ${settings.displayCurrency}`,
+      `Основная валюта: ${settings.displayCurrency} (в ней суммы, лимиты и цели)`,
       `Часовой пояс: ${settings.timezone}`,
       `Коэффициент обменника: ×${settings.exchangeFactor} (1 = официальный курс)`,
       `Напоминания о платежах: ${settings.notifyPayments ? "включены" : "выключены"}`,
@@ -37,7 +45,7 @@ function settingsText(settings: UserSettings): string {
       `Итоги недели по воскресеньям в 19:00: ${settings.weeklyDigest ? "включены" : "выключены"}`,
       "",
       "Команды:",
-      "/settings currency GEL|RUB|USD",
+      `/settings currency ${CURRENCY_PATTERN}`,
       "/settings timezone &lt;IANA-зона&gt;, например Europe/Moscow",
       "/settings factor 0.9 — коэффициент обменника, от 0.5 до 1",
       "/settings notify on|off",
@@ -56,7 +64,7 @@ export function registerSettingsHandlers(bot: Bot): void {
       if (!uid) return;
       const text = ctx.message?.text ?? "";
 
-      const currencyMatch = /^\/settings\s+currency\s+(GEL|RUB|USD)\s*$/i.exec(text);
+      const currencyMatch = CURRENCY_COMMAND.exec(text);
       if (currencyMatch) {
         const displayCurrency = currencyMatch[1].toUpperCase() as SupportedCurrency;
         const settings = await updateUserSettings(uid, { displayCurrency });
@@ -145,7 +153,7 @@ export function registerSettingsHandlers(bot: Bot): void {
   );
 
   bot.callbackQuery(
-    /^settings:currency:(GEL|RUB|USD)$/,
+    new RegExp(`^settings:currency:(${CURRENCY_PATTERN})$`),
     safeCallback("settings:currency", async (ctx) => {
       const settings = await updateUserSettings(ctx.from.id, {
         displayCurrency: ctx.match[1] as SupportedCurrency,

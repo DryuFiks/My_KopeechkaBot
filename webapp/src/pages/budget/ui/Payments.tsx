@@ -1,11 +1,10 @@
 import { useState, type FormEvent } from "react";
 import { createPayment, deletePayment, fetchPayments, togglePayment, whenLabel, type Payment } from "@/entities/payment";
 import { Card, EmptyState, Hint, Icon, Status } from "@/shared/ui";
-import { CURRENCY_SIGN, formatMoney, type Currency } from "@/shared/lib/money";
+import { CURRENCIES, CURRENCY_SIGN, formatMoney, mainCurrency, type Currency } from "@/shared/lib/money";
 import { parseAmount, useAction } from "@/shared/lib/useAction";
 import { useAsync } from "@/shared/lib/useAsync";
 
-const CURRENCIES: Currency[] = ["GEL", "RUB", "USD"];
 
 function PaymentRow({ p, onChanged }: { p: Payment; onChanged: () => void }) {
   const [confirm, setConfirm] = useState(false);
@@ -46,7 +45,7 @@ function PaymentRow({ p, onChanged }: { p: Payment; onChanged: () => void }) {
 function AddPayment({ onAdded }: { onAdded: () => void }) {
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
-  const [currency, setCurrency] = useState<Currency>("GEL");
+  const [currency, setCurrency] = useState<Currency>(mainCurrency);
   const [day, setDay] = useState("1");
   const { busy, error, run } = useAction(() => {
     setTitle("");

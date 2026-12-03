@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { createTransaction, fetchCategoryOptions, type TransactionType } from "@/entities/transaction";
-import { fetchSettings } from "@/entities/plan";
 import { Icon, Segmented, Sheet } from "@/shared/ui";
-import { CURRENCY_SIGN, formatMoney, type Currency } from "@/shared/lib/money";
+import { CURRENCIES, CURRENCY_SIGN, formatMoney, mainCurrency, type Currency } from "@/shared/lib/money";
 import { parseAmount, useAction } from "@/shared/lib/useAction";
 import { haptic } from "@/shared/lib/telegram";
 import { pressKey, type Key } from "./lib/keypad";
@@ -13,7 +12,6 @@ export interface QuickAddPreset {
   category?: string;
 }
 
-const CURRENCIES: Currency[] = ["GEL", "RUB", "USD"];
 const KEYS: Key[] = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ",", "0", "back"];
 const OTHER = "__other__";
 
@@ -34,20 +32,13 @@ export function QuickAdd({
 }) {
   const [type, setType] = useState<TransactionType>(preset.type);
   const [value, setValue] = useState("");
-  const [currency, setCurrency] = useState<Currency>(readLastCurrency() ?? "GEL");
+  const [currency, setCurrency] = useState<Currency>(() => readLastCurrency(mainCurrency()) ?? mainCurrency());
   const [categories, setCategories] = useState<string[]>([]);
   const [category, setCategory] = useState(preset.category ?? "");
   const [custom, setCustom] = useState("");
   const [note, setNote] = useState("");
   const [showNote, setShowNote] = useState(false);
   const save = useAction();
-
-  useEffect(() => {
-    if (readLastCurrency()) return;
-    fetchSettings()
-      .then((s) => setCurrency(s.displayCurrency))
-      .catch(() => {});
-  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -73,7 +64,7 @@ export function QuickAdd({
       category: chosen || null,
       note: note.trim() || null,
     });
-    saveLastCurrency(currency);
+    saveLastCurrency(currency, mainCurrency());
     onSaved(created.id, `Записано: ${sign}${formatMoney(amount, currency)}${chosen ? ` · ${chosen}` : ""}`);
   }
 

@@ -1,25 +1,20 @@
-import { convertBetween } from "./currency";
-import type { SupportedCurrency } from "./currencies";
+import { effectiveRateToGel, type SupportedCurrency } from "./currencies";
+import { getRateInfo } from "./currency";
+import { getUserSettings, type UserSettings } from "./db/settings";
+import { mainMoney, type MainMoney } from "./displayMoney";
 
-export interface DisplayAmount {
-  amount: number;
-  currency: SupportedCurrency;
-  /** false means the rate was unavailable and `amount`/`currency` fell back to the original GEL value — never a guessed number. */
-  ok: boolean;
+/** GEL value of one unit of `currency` at the user's exchanger rate; null if the rate is unknown. */
+export function gelPerUnit(currency: SupportedCurrency, factor: number): number | null {
+  if (currency === "GEL") return 1;
+  const official = getRateInfo(currency).rateToGel;
+  return official === null ? null : effectiveRateToGel(official, currency, factor);
 }
 
-/**
- * Converts a GEL amount to a user's chosen display currency (MKB-013) for presentation
- * only — the underlying transaction/aggregate amounts always stay stored in GEL. Falls
- * back to GEL when the target currency's rate is unavailable, rather than inventing one.
- */
-export function toDisplayCurrency(
-  amountGel: number,
-  displayCurrency: SupportedCurrency,
-  factor = 1,
-): DisplayAmount {
-  if (displayCurrency === "GEL") return { amount: amountGel, currency: "GEL", ok: true };
-  const converted = convertBetween(amountGel, "GEL", displayCurrency, factor);
-  if (converted === null) return { amount: amountGel, currency: "GEL", ok: false };
-  return { amount: converted, currency: displayCurrency, ok: true };
+export function moneyFor(settings: Pick<UserSettings, "displayCurrency" | "exchangeFactor">): MainMoney {
+  const { displayCurrency, exchangeFactor } = settings;
+  return mainMoney(displayCurrency, gelPerUnit(displayCurrency, exchangeFactor));
+}
+
+export async function userMoney(userId: number): Promise<MainMoney> {
+  return moneyFor(await getUserSettings(userId));
 }

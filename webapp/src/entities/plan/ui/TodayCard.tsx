@@ -1,5 +1,5 @@
 import { PlanFactBar } from "@/shared/ui";
-import { formatInDisplay } from "@/shared/lib/money";
+import { formatMain as fmt } from "@/shared/lib/money";
 import type { PlanSummary } from "../model/api";
 
 const STATUS_TEXT = {
@@ -45,7 +45,6 @@ function DayRing({ share, over }: { share: number; over: boolean }) {
  * Детали месяца (план и факт) свёрнуты под «Подробнее».
  */
 export function TodayCard({ s }: { s: PlanSummary }) {
-  const fmt = (gel: number) => formatInDisplay(gel, s.displayCurrency, s.displayRateGel);
   const noPlan = s.incomeGel <= 0 && s.mandatoryGel <= 0;
   const noMoney = s.factIncomeGel <= 0 && s.carryOverGel <= 0;
   const empty = noPlan && noMoney && s.expenseGel <= 0;

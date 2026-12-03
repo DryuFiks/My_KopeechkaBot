@@ -1,7 +1,7 @@
 import { TransactionRow } from "@/entities/history/ui/TransactionRow";
 import { undoTransaction } from "@/entities/transaction";
 import type { McpOverview } from "@/entities/mcp";
-import { formatGel, formatMoney } from "@/shared/lib/money";
+import { formatMain, formatMoney } from "@/shared/lib/money";
 import { useAction } from "@/shared/lib/useAction";
 
 /** Что внесли агенты (с кнопкой «Удалить») и как остаток в банке соотносится с расчётным. */
@@ -27,7 +27,7 @@ export function AiJournal({ data, onChanged }: { data: McpOverview; onChanged: (
           <p className="hint" role="status">
             {r.matches
               ? "Остаток в банке совпадает с расчётным балансом бота."
-              : `В банке ${formatGel(r.bankTotalGel)}, в боте ${formatGel(r.calculatedGel)}: разница ${formatGel(r.differenceGel)}. Сразу после подключения это начальный остаток, позже — пропущенные или лишние операции.`}
+              : `В банке ${formatMain(r.bankTotalGel)}, в боте ${formatMain(r.calculatedGel)}: разница ${formatMain(r.differenceGel)}. Сразу после подключения это начальный остаток, позже — пропущенные или лишние операции.`}
             {r.notConverted.length > 0 && ` Без курса не учтены: ${r.notConverted.join(", ")}.`}
           </p>
         </>

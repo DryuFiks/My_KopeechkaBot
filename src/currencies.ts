@@ -1,8 +1,17 @@
 // Pure currency-code data with no I/O — safe to import from anywhere,
 // including unit tests, without pulling in the database pool.
 
-export type SupportedCurrency = "RUB" | "GEL" | "USD";
-export const SUPPORTED_CURRENCIES: SupportedCurrency[] = ["RUB", "GEL", "USD"];
+export type SupportedCurrency = "GEL" | "KZT" | "TRY" | "RUB" | "USD";
+export const SUPPORTED_CURRENCIES: SupportedCurrency[] = ["GEL", "KZT", "TRY", "RUB", "USD"];
+/** "GEL, KZT, ..." for messages. */
+export const CURRENCY_LIST = SUPPORTED_CURRENCIES.join(", ");
+/** "GEL|KZT|..." for command and callback regexps. */
+export const CURRENCY_PATTERN = SUPPORTED_CURRENCIES.join("|");
+
+/** GEL amounts keep 4 decimals, so a sum entered in a "small" currency (₸) survives the round trip. */
+export function roundGel(value: number): number {
+  return Math.round(value * 10_000) / 10_000;
+}
 
 export function isSupportedCurrency(code: string): code is SupportedCurrency {
   return (SUPPORTED_CURRENCIES as string[]).includes(code.toUpperCase());
@@ -47,7 +56,7 @@ export function convertAmountBetween(
   const fromRate = rateToGel(from);
   if (fromRate === null) return null;
   const gel = amount * fromRate;
-  if (to === "GEL") return Math.round(gel * 100) / 100;
+  if (to === "GEL") return roundGel(gel);
   const toRate = rateToGel(to);
   if (toRate === null || toRate === 0) return null;
   return Math.round((gel / toRate) * 100) / 100;

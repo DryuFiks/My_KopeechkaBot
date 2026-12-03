@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Card, Hint } from "@/shared/ui";
-import { formatGel } from "@/shared/lib/money";
+import { formatMain, fromGel, mainSign, toGel } from "@/shared/lib/money";
 import { fetchPlan } from "@/entities/debt";
 import type { Debt, PayoffPlan, PlanComparison, Strategy } from "@/entities/debt";
 
@@ -25,7 +25,7 @@ export function DebtPayoffPlan({ debts, strategy }: { debts: Debt[]; strategy: S
   const key = debts.map((d) => `${d.id}:${d.balanceGel}`).join(",");
   useEffect(() => {
     if (debts.length === 0) return setPlan(undefined);
-    const value = budget.trim() === "" ? undefined : Number(budget.replace(",", "."));
+    const value = budget.trim() === "" ? undefined : toGel(Number(budget.replace(",", ".")));
     if (value !== undefined && !Number.isFinite(value)) return setError("Введите число");
     let alive = true;
     const timer = setTimeout(() => {
@@ -46,17 +46,17 @@ export function DebtPayoffPlan({ debts, strategy }: { debts: Debt[]; strategy: S
 
   return (
     <Card title="План погашения">
-      <Hint example="минимальные платежи 210 ₾, вы готовы отдавать 500 ₾ — долги закроются в разы быстрее">
+      <Hint example="отдаёте вдвое больше минимума — долги закроются в разы быстрее">
         Сколько всего вы готовы платить по долгам в месяц. Не меньше суммы минимальных платежей; чем больше,
         тем быстрее свобода и меньше переплата.
       </Hint>
       <label className="row">
-        <span>Платить в месяц, ₾</span>
+        <span>Платить в месяц, {mainSign()}</span>
         <input
           className="inline-input"
-          aria-label="Ежемесячный платёж по долгам, лари"
+          aria-label={`Ежемесячный платёж по долгам, ${mainSign()}`}
           inputMode="decimal"
-          placeholder={plan ? String(plan.minRequiredGel) : "минимум"}
+          placeholder={plan ? String(fromGel(plan.minRequiredGel)) : "минимум"}
           value={budget}
           onChange={(e) => setBudget(e.target.value)}
         />
@@ -86,13 +86,13 @@ export function DebtPayoffPlan({ debts, strategy }: { debts: Debt[]; strategy: S
               </div>
               <div className="row">
                 <span>Переплата по процентам</span>
-                <b>{formatGel(chosen.totalInterestGel)}</b>
+                <b>{formatMain(chosen.totalInterestGel)}</b>
               </div>
               {other?.feasible && other.totalInterestGel !== chosen.totalInterestGel && (
                 <p className="hint">
                   {other.totalInterestGel > chosen.totalInterestGel
-                    ? `Эта стратегия дешевле другой на ${formatGel(other.totalInterestGel - chosen.totalInterestGel)}.`
-                    : `Другая стратегия дешевле на ${formatGel(chosen.totalInterestGel - other.totalInterestGel)}.`}
+                    ? `Эта стратегия дешевле другой на ${formatMain(other.totalInterestGel - chosen.totalInterestGel)}.`
+                    : `Другая стратегия дешевле на ${formatMain(chosen.totalInterestGel - other.totalInterestGel)}.`}
                 </p>
               )}
               {chosen.payoffOrder.map((p) => (

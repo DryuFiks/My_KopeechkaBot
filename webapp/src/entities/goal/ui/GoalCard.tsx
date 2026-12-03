@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Card, ProgressBar } from "@/shared/ui";
-import { formatGel, percent } from "@/shared/lib/money";
+import { formatMain, percent } from "@/shared/lib/money";
 import type { Goal } from "../model/api";
 
 function paceText(g: Goal): string {
@@ -12,8 +12,8 @@ function paceText(g: Goal): string {
 function requiredText(g: Goal): string | null {
   const r = g.required;
   if (!r || g.remainingGel <= 0) return null;
-  if (r.overdue) return `Срок прошёл, осталось ${formatGel(g.remainingGel)}`;
-  return `Чтобы успеть к ${g.targetDate}: ${formatGel(r.perMonthGel)} в месяц`;
+  if (r.overdue) return `Срок прошёл, осталось ${formatMain(g.remainingGel)}`;
+  return `Чтобы успеть к ${g.targetDate}: ${formatMain(r.perMonthGel)} в месяц`;
 }
 
 export function GoalCard({ goal, actions }: { goal: Goal; actions?: ReactNode }) {
@@ -24,7 +24,7 @@ export function GoalCard({ goal, actions }: { goal: Goal; actions?: ReactNode })
       <div className="row">
         <span>Накоплено</span>
         <b>
-          {formatGel(goal.savedGel)} / {formatGel(goal.targetGel)}
+          {formatMain(goal.savedGel)} / {formatMain(goal.targetGel)}
         </b>
       </div>
       <ProgressBar value={share} label={`${share}%`} />

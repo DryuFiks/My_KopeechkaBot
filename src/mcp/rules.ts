@@ -1,7 +1,7 @@
 // Pure rules for operations that come from an AI agent (MKB-063) — no DB, testable as is.
 // The I/O shell is src/mcp/server.ts (tools) + src/mcp/deps.ts (database).
 
-import { isSupportedCurrency, type SupportedCurrency } from "../currencies";
+import { CURRENCY_LIST, isSupportedCurrency, type SupportedCurrency } from "../currencies";
 import { editedOperationTime, parseIsoDate } from "../transactionEdit";
 import { zonedDateBoundary, zonedDayBoundaries } from "../timezone";
 import type { TransactionType } from "../parser";
@@ -83,7 +83,7 @@ export function validateItem(
   const amount = validAmount(raw.amount);
   if (amount === null) return fail("amount must be a positive number (sign is given by type)");
   if (typeof raw.currency !== "string" || !isSupportedCurrency(raw.currency))
-    return fail("currency must be one of RUB, GEL, USD");
+    return fail(`currency must be one of ${CURRENCY_LIST}`);
 
   const note = text(raw.note, MAX_NOTE);
   if (note === undefined) return fail(`note must be a string up to ${MAX_NOTE} characters`);

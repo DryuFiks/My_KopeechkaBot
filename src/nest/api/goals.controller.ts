@@ -12,6 +12,7 @@ import {
 } from "@nestjs/common";
 import { getSummaryForRange } from "../../db";
 import { trackEvent } from "../../db/events";
+import { roundGel } from "../../currencies";
 import { closeGoal, contributeToGoal, createGoal, listGoals, type SavingsGoal } from "../../db/goals";
 import { averageMonthlySavings, monthsToGoal, requiredMonthly } from "../../savingsForecast";
 import { TelegramAuthGuard, WebUser } from "./auth.guard";
@@ -23,7 +24,7 @@ const WINDOW_MONTHS = 3;
 function positive(value: unknown, max: number): number {
   const n = Number(value);
   if (!Number.isFinite(n) || n <= 0 || n > max) throw new BadRequestException("invalid amount");
-  return Math.round(n * 100) / 100;
+  return roundGel(n);
 }
 
 function toDateOnly(value: unknown): string | null {
@@ -43,7 +44,7 @@ function localDateString(d: Date): string {
 function present(g: SavingsGoal, monthlySavingsGel: number, now: Date) {
   const target = Number(g.target_gel);
   const saved = Number(g.saved_gel);
-  const remaining = Math.max(0, Math.round((target - saved) * 100) / 100);
+  const remaining = Math.max(0, roundGel(target - saved));
   return {
     id: Number(g.id),
     title: g.title,

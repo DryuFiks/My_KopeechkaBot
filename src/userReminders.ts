@@ -6,6 +6,8 @@ import { Bot, InlineKeyboard } from "grammy";
 import { getExpenseCategoryTotals, getSummaryForRange } from "./db";
 import { getBudgetReport } from "./db/budget";
 import { listGoals } from "./db/goals";
+import { refreshRatesIfStale } from "./currency";
+import { userMoney } from "./displayCurrency";
 import {
   getDigestCandidates,
   getEveningCandidates,
@@ -109,7 +111,9 @@ async function checkDigest(bot: Bot): Promise<void> {
     });
     if (!due) continue;
     try {
-      const text = formatWeeklyDigest(await collectDigest(c.userId, c.timezone, now));
+      await refreshRatesIfStale();
+      const money = await userMoney(c.userId);
+      const text = formatWeeklyDigest(await collectDigest(c.userId, c.timezone, now), money.format);
       await bot.api.sendMessage(c.userId, text, {
         parse_mode: "HTML",
         reply_markup: new InlineKeyboard().text("🔕 Не присылать итоги недели", "digest:off"),

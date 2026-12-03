@@ -3,7 +3,7 @@
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import type { SupportedCurrency } from "../currencies";
+import { CURRENCY_LIST, isSupportedCurrency, type SupportedCurrency } from "../currencies";
 import type { TransactionType } from "../parser";
 import {
   MAX_ACCOUNT,
@@ -64,7 +64,7 @@ const INSTRUCTIONS = [
   "re-sending the same external_id is safe and reports status=duplicate; 3) call report_balance with the",
   "closing balance of each account to check that the bot's totals match the bank.",
   "Amounts are always positive; the direction is `type` (expense or income). Never guess a category:",
-  "leave it out when none fits. Currencies: RUB, GEL, USD. Use get_recent / delete_transaction to undo mistakes.",
+  `leave it out when none fits. Currencies: ${CURRENCY_LIST}. Use get_recent / delete_transaction to undo mistakes.`,
 ].join(" ");
 
 function reply(data: unknown, isError = false) {
@@ -77,7 +77,7 @@ function reply(data: unknown, isError = false) {
 const itemSchema = z.object({
   type: z.enum(["expense", "income"]).describe("expense = money spent, income = money received"),
   amount: z.number().positive().describe("Positive amount in the operation's own currency"),
-  currency: z.string().describe("RUB, GEL or USD"),
+  currency: z.string().describe(`One of ${CURRENCY_LIST}`),
   category: z.string().optional().describe("One of the names from list_categories; omit if none fits"),
   note: z.string().optional().describe("Short comment, e.g. the merchant (max 200 chars)"),
   date: z.string().optional().describe("Day of the operation, YYYY-MM-DD; omit for 'now'"),
@@ -155,7 +155,7 @@ export function createMcpServer(deps: McpDeps, ctx: McpContext): McpServer {
       inputSchema: {
         account: z.string().describe("Account or card name, e.g. 'TBC card'"),
         amount: z.number().describe("Balance on the account (may be negative)"),
-        currency: z.string().describe("RUB, GEL or USD"),
+        currency: z.string().describe(`One of ${CURRENCY_LIST}`),
         as_of: z.string().optional().describe("ISO date or time of the balance; omit for 'now'"),
       },
       annotations: { readOnlyHint: false, destructiveHint: false },
@@ -167,8 +167,8 @@ export function createMcpServer(deps: McpDeps, ctx: McpContext): McpServer {
       const asOf = args.as_of === undefined ? deps.now() : validAsOf(args.as_of, deps.now());
       if (!account || account.length > MAX_ACCOUNT) return reply({ error: "invalid account name" }, true);
       if (amount === null) return reply({ error: "invalid amount" }, true);
-      if (!["RUB", "GEL", "USD"].includes(currency))
-        return reply({ error: "currency must be RUB, GEL or USD" }, true);
+      if (!isSupportedCurrency(currency))
+        return reply({ error: `currency must be one of ${CURRENCY_LIST}` }, true);
       if (!asOf) return reply({ error: "as_of must be an ISO date not in the future" }, true);
 
       const { exchangeFactor } = await deps.getSettings(userId);

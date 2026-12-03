@@ -1,6 +1,8 @@
 import { Bot, InputFile } from "grammy";
 import { pool } from "../db";
 import { getUserSettings } from "../db/settings";
+import { refreshRatesIfStale } from "../currency";
+import { moneyFor } from "../displayCurrency";
 import { mainKeyboard } from "../keyboards";
 import { escapeHtml, formatMoney, PARSE_MODE } from "../format";
 import { monthStart, showBudget } from "./common";
@@ -42,12 +44,20 @@ export function registerAnalyticsHandlers(bot: Bot): void {
           await ctx.reply("Формат: /budget Категория сумма", { reply_markup: mainKeyboard });
           return;
         }
+        await refreshRatesIfStale();
+        const money = moneyFor(settings);
+        if (!money.ok) {
+          await ctx.reply(`Курс ${money.wanted} сейчас недоступен — попробуйте задать лимит позже.`, {
+            reply_markup: mainKeyboard,
+          });
+          return;
+        }
         const d = monthStart(settings.timezone);
         await pool.query(
           `INSERT INTO budgets(user_id,month,category,limit_gel) VALUES($1,$2,$3,$4) ON CONFLICT(user_id,month,category) DO UPDATE SET limit_gel=EXCLUDED.limit_gel`,
-          [uid, d, cat, limit],
+          [uid, d, cat, money.toGel(limit)],
         );
-        await ctx.reply(`Лимит для «${escapeHtml(cat)}»: ${formatMoney(limit, "GEL")}`, {
+        await ctx.reply(`Лимит для «${escapeHtml(cat)}»: ${formatMoney(limit, money.currency)}`, {
           parse_mode: PARSE_MODE,
           reply_markup: mainKeyboard,
         });
@@ -77,10 +87,22 @@ export function registerAnalyticsHandlers(bot: Bot): void {
         [uid],
       );
       const q = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const money = moneyFor(await getUserSettings(uid));
+      const inMain = (gel: string | null) => (gel === null ? null : money.fromGel(Number(gel)));
       const csv = [
-        "date,type,amount,currency,category,note,amount_gel",
+        `date,type,amount,currency,category,note,amount_gel,amount_main,main_currency`,
         ...r.rows.map((x: any) =>
-          [x.created_at.toISOString(), x.type, x.amount, x.currency, x.category, x.note, x.amount_gel]
+          [
+            x.created_at.toISOString(),
+            x.type,
+            x.amount,
+            x.currency,
+            x.category,
+            x.note,
+            x.amount_gel,
+            inMain(x.amount_gel),
+            money.currency,
+          ]
             .map(q)
             .join(","),
         ),

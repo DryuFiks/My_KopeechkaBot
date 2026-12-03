@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Card, ProgressBar } from "@/shared/ui";
-import { formatGel, percent } from "@/shared/lib/money";
+import { formatMain, percent } from "@/shared/lib/money";
 
 /** Подушка безопасности: сколько месяцев расходов покрывают накопления (цель 3–6). */
 export function EmergencyFundCalc({
@@ -18,7 +18,7 @@ export function EmergencyFundCalc({
     <Card title="Подушка безопасности">
       <div className="row">
         <span>Накоплено</span>
-        <b>{formatGel(savings)}</b>
+        <b>{formatMain(savings)}</b>
       </div>
       <div className="row">
         <span>Хватит на</span>
@@ -34,7 +34,7 @@ export function EmergencyFundCalc({
           ))}
         </select>
       </label>
-      <ProgressBar value={percent(savings, target)} label={`${formatGel(savings)} из ${formatGel(target)}`} />
+      <ProgressBar value={percent(savings, target)} label={`${formatMain(savings)} из ${formatMain(target)}`} />
     </Card>
   );
 }

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Card } from "@/shared/ui";
 import { removeBudgetLimit, setBudgetLimit, setBudgetRollover } from "@/entities/budget";
 import type { BudgetCategory } from "@/entities/budget";
+import { fromGel, mainSign, toGel } from "@/shared/lib/money";
 
 function useAction(onDone: () => void) {
   const [error, setError] = useState<string>();
@@ -32,7 +33,7 @@ export function LimitControls({
   row: BudgetCategory & { category: string };
   onChanged: () => void;
 }) {
-  const [value, setValue] = useState(row.limitGel === null ? "" : String(row.limitGel));
+  const [value, setValue] = useState(row.limitGel === null ? "" : String(fromGel(row.limitGel)));
   const { error, busy, run } = useAction(onChanged);
   const hasLimit = row.limitGel !== null;
 
@@ -42,14 +43,14 @@ export function LimitControls({
         className="inline-input"
         aria-label={`Лимит для ${row.category}`}
         inputMode="decimal"
-        placeholder="Лимит, ₾"
+        placeholder={`Лимит, ${mainSign()}`}
         value={value}
         onChange={(e) => setValue(e.target.value)}
       />
       <button
         className="chip"
         disabled={busy}
-        onClick={() => run(() => setBudgetLimit(row.category, parse(value)))}
+        onClick={() => run(() => setBudgetLimit(row.category, toGel(parse(value))))}
       >
         Сохранить
       </button>
@@ -85,7 +86,7 @@ export function AddLimitForm({ known, onAdded }: { known: string[]; onAdded: () 
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    void run(() => setBudgetLimit(name.trim(), parse(limit)));
+    void run(() => setBudgetLimit(name.trim(), toGel(parse(limit))));
   }
 
   return (
@@ -106,8 +107,8 @@ export function AddLimitForm({ known, onAdded }: { known: string[]; onAdded: () 
           ))}
         </datalist>
         <input
-          aria-label="Лимит, лари"
-          placeholder="Лимит, ₾"
+          aria-label={`Лимит, ${mainSign()}`}
+          placeholder={`Лимит, ${mainSign()}`}
           inputMode="decimal"
           value={limit}
           onChange={(e) => setLimit(e.target.value)}

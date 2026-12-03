@@ -4,7 +4,7 @@ import { EmergencyFundCalc } from "@/features/emergency-fund-calc";
 import { ContributeForm } from "@/features/contribute-goal";
 import { AddGoalForm } from "@/features/add-goal";
 import { DeleteGoal } from "@/features/delete-goal";
-import { formatGel } from "@/shared/lib/money";
+import { formatMain } from "@/shared/lib/money";
 import { useAsync } from "@/shared/lib/useAsync";
 import { EmptyState, Status } from "@/shared/ui";
 
@@ -22,7 +22,7 @@ export function Savings() {
         {(d) => (
           <>
             <p className="hint">
-              Свободные деньги в месяц (среднее за 90 дней): <b>{formatGel(d.monthlySavingsGel)}</b>. Прогноз
+              Свободные деньги в месяц (среднее за 90 дней): <b>{formatMain(d.monthlySavingsGel)}</b>. Прогноз
               для каждой цели считается так, будто все они идут на неё одну.
             </p>
             {d.goals.length === 0 && <EmptyState icon="target" text="Целей пока нет — создайте первую ниже." />}

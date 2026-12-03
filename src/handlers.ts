@@ -1,24 +1,11 @@
 import { Bot, Context, InlineKeyboard } from "grammy";
 import { getAllRateInfo, refreshRatesIfStale } from "./currency";
-import {
-  getLastTransactions,
-  getSummaryForRange,
-  deleteTransactionById,
-  Transaction,
-  PeriodSummary,
-} from "./db";
+import { getLastTransactions, getSummaryForRange, deleteTransactionById } from "./db";
 import { getUserSettings } from "./db/settings";
-import { toDisplayCurrency } from "./displayCurrency";
-import type { SupportedCurrency } from "./currencies";
-import {
-  escapeHtml,
-  formatDateShort,
-  formatMoney,
-  formatPeriodLabel,
-  formatSignedAmount,
-  renderScreen,
-  PARSE_MODE,
-} from "./format";
+import { moneyFor, userMoney } from "./displayCurrency";
+import { CURRENCY_LIST } from "./currencies";
+import { formatDateShort, formatRate, renderScreen, PARSE_MODE } from "./format";
+import { formatSummary, formatTx } from "./txView";
 import { logger } from "./logger";
 import { confirmActionKeyboard, mainKeyboard } from "./keyboards";
 import { zonedDayBoundaries, zonedMonthBoundaries } from "./timezone";
@@ -30,11 +17,13 @@ const HELP_MESSAGE = `<b>Как записать операцию</b> — одн
 <code>-20 gel транспорт</code>   (расход 20 GEL)
 <code>+2000 gel фриланс</code>   (доход 2000 GEL)
 <code>-12.50 usd подписка</code>
-<code>-150 еда обед</code>       (валюта по умолчанию — GEL)
+<code>-5000 kzt еда</code>       (расход 5000 тенге)
+<code>-150 еда обед</code>       (без кода — в вашей основной валюте)
 
 Знак: "-" — расход, "+" — доход.
-Валюты: RUB, GEL, USD.
-Если валюта не указана явно, используется GEL.
+Валюты: ${CURRENCY_LIST}.
+Основная валюта выбирается в /settings: в ней показываются суммы, вводятся лимиты и цели,
+и она подставляется, если валюта не указана.
 Если сумму не удалось распознать или валюта неизвестна — операция не сохраняется.
 
 <b>Команды</b>
@@ -45,6 +34,7 @@ const HELP_MESSAGE = `<b>Как записать операцию</b> — одн
 /last — последние 10 операций
 /undo — отменить последнюю операцию
 /rate — используемые курсы валют и когда они обновлялись
+/settings — основная валюта, часовой пояс, напоминания
 /rank — ваш ранг, опыт и достижения
 /feedback текст — написать разработчику (идея, ошибка, что неудобно)`;
 
@@ -54,44 +44,8 @@ const WELCOME_NEW = `<b>Привет! Я Копеечка.</b>
 Помогу увидеть, сколько можно спокойно тратить каждый день.
 
 За 2 минуты в мини-приложении отметим доходы и обязательные расходы — и сразу появится сумма на сегодня.
-Записывать траты можно и прямо здесь, одной строкой: <code>-150 gel еда обед</code>. Все команды — /help.`;
-
-function formatTx(tx: Transaction): string {
-  const amountText = formatSignedAmount(tx.type, tx.amount, tx.currency);
-  const gel = tx.amount_gel !== null ? `≈ ${formatMoney(tx.amount_gel, "GEL")}` : "курс недоступен";
-  const cat = tx.category ? ` [${escapeHtml(tx.category)}]` : "";
-  const note = tx.note ? ` — ${escapeHtml(tx.note)}` : "";
-  const date = formatDateShort(tx.created_at);
-  return `${escapeHtml(date)}  ${amountText}${cat}${note}  (${gel})`;
-}
-
-function formatSummary(
-  title: string,
-  from: Date,
-  to: Date,
-  summary: PeriodSummary,
-  displayCurrency: SupportedCurrency,
-  factor: number,
-): string {
-  const income = toDisplayCurrency(summary.income_gel, displayCurrency, factor);
-  const expense = toDisplayCurrency(summary.expense_gel, displayCurrency, factor);
-  const balance = toDisplayCurrency(summary.balance_gel, displayCurrency, factor);
-  const lines = [
-    formatPeriodLabel(from, to),
-    "",
-    `Доходы: ${formatSignedAmount("income", income.amount, income.currency)}`,
-    `Расходы: ${formatSignedAmount("expense", expense.amount, expense.currency)}`,
-    `Баланс: ${formatMoney(balance.amount, balance.currency)}`,
-    `Операций: ${summary.operation_count}`,
-  ];
-  if (!income.ok || !expense.ok || !balance.ok) {
-    lines.push(`⚠️ Курс для отображения в ${displayCurrency} недоступен — суммы показаны в GEL`);
-  }
-  if (summary.unconverted_count > 0) {
-    lines.push(`⚠️ ${summary.unconverted_count} операц. без курса — не учтены в сумме`);
-  }
-  return renderScreen({ title, lines });
-}
+Записывать траты можно и прямо здесь, одной строкой: <code>-150 еда обед</code>. Все команды — /help.
+Свою валюту (лари, тенге, лиры, рубли, доллары) можно выбрать кнопкой ниже.`;
 
 export function registerHandlers(bot: Bot): void {
   const showMainMenu = async (ctx: Context): Promise<void> => {
@@ -115,6 +69,8 @@ export function registerHandlers(bot: Bot): void {
           parse_mode: PARSE_MODE,
           reply_markup: new InlineKeyboard()
             .webApp("🚀 Начать в Копеечке", url)
+            .row()
+            .text("💱 Выбрать валюту", "action:settings")
             .row()
             .text("Меню бота", "menu:main"),
         });
@@ -153,9 +109,9 @@ export function registerHandlers(bot: Bot): void {
         const updated = r.updatedAt ? ` (обновлено ${formatDateShort(r.updatedAt)})` : "";
         const exchanger =
           r.currency !== "GEL" && factor !== 1
-            ? `\n   обменник (×${factor}): ${(r.rateToGel * factor).toFixed(4)} GEL`
+            ? `\n   обменник (×${factor}): ${formatRate(r.currency, r.rateToGel * factor)}`
             : "";
-        return `${r.currency} → ${r.rateToGel} GEL${updated}${staleTag}${exchanger}`;
+        return `${formatRate(r.currency, r.rateToGel)}${updated}${staleTag}${exchanger}`;
       });
       await ctx.reply(`Текущие курсы (источник: NBG — Национальный банк Грузии):\n${lines.join("\n")}`, {
         reply_markup: mainKeyboard,
@@ -173,20 +129,10 @@ export function registerHandlers(bot: Bot): void {
       const { from, to } = zonedDayBoundaries(new Date(), settings.timezone);
 
       const summary = await getSummaryForRange(userId, from, to);
-      await ctx.reply(
-        formatSummary(
-          "Итоги за сегодня",
-          from,
-          to,
-          summary,
-          settings.displayCurrency,
-          settings.exchangeFactor,
-        ),
-        {
-          parse_mode: PARSE_MODE,
-          reply_markup: mainKeyboard,
-        },
-      );
+      await ctx.reply(formatSummary("Итоги за сегодня", from, to, summary, moneyFor(settings)), {
+        parse_mode: PARSE_MODE,
+        reply_markup: mainKeyboard,
+      });
     }),
   );
 
@@ -200,13 +146,10 @@ export function registerHandlers(bot: Bot): void {
       const { from, to } = zonedMonthBoundaries(new Date(), settings.timezone);
 
       const summary = await getSummaryForRange(userId, from, to);
-      await ctx.reply(
-        formatSummary("Итоги за месяц", from, to, summary, settings.displayCurrency, settings.exchangeFactor),
-        {
-          parse_mode: PARSE_MODE,
-          reply_markup: mainKeyboard,
-        },
-      );
+      await ctx.reply(formatSummary("Итоги за месяц", from, to, summary, moneyFor(settings)), {
+        parse_mode: PARSE_MODE,
+        reply_markup: mainKeyboard,
+      });
     }),
   );
 
@@ -216,10 +159,10 @@ export function registerHandlers(bot: Bot): void {
       const userId = ctx.from?.id;
       if (!userId) return;
 
-      const txs = await getLastTransactions(userId, 10);
+      const [txs, money] = await Promise.all([getLastTransactions(userId, 10), userMoney(userId)]);
       const text = renderScreen({
         title: "Последние операции",
-        lines: txs.map(formatTx),
+        lines: txs.map((tx) => formatTx(tx, money)),
         emptyText: "Операций пока нет. Отправьте первую, например: -20 gel транспорт",
       });
       await ctx.reply(text, { parse_mode: PARSE_MODE, reply_markup: mainKeyboard });
@@ -237,7 +180,7 @@ export function registerHandlers(bot: Bot): void {
         await ctx.reply("Нечего отменять — операций нет.", { reply_markup: mainKeyboard });
         return;
       }
-      await ctx.reply(`Отменить последнюю операцию?\n${formatTx(last)}`, {
+      await ctx.reply(`Отменить последнюю операцию?\n${formatTx(last, await userMoney(userId))}`, {
         parse_mode: PARSE_MODE,
         reply_markup: confirmActionKeyboard(`undocmd:${last.id}:yes`, `undocmd:${last.id}:no`),
       });
@@ -268,7 +211,7 @@ export function registerHandlers(bot: Bot): void {
       }
       await ctx.answerCallbackQuery({ text: "Отменено" });
       await ctx
-        .editMessageText(`Отменено: ${formatTx(deleted)}`, {
+        .editMessageText(`Отменено: ${formatTx(deleted, await userMoney(userId))}`, {
           parse_mode: PARSE_MODE,
           reply_markup: mainKeyboard,
         })

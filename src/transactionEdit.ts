@@ -1,7 +1,7 @@
 // Pure rules for editing a recorded operation (MKB-053) — no DB, testable as is.
 // The I/O shell is PUT /api/transactions/:id (nest/api/transactions.controller.ts).
 
-import type { SupportedCurrency } from "./currencies";
+import { roundGel, type SupportedCurrency } from "./currencies";
 
 const round2 = (v: number): number => Math.round(v * 100) / 100;
 
@@ -22,7 +22,7 @@ export function recomputeAmountGel(params: {
   const { oldAmount, oldCurrency, oldAmountGel, newAmount, newCurrency, todayGel } = params;
   if (newCurrency === "GEL") return round2(newAmount);
   if (newCurrency === oldCurrency && oldAmountGel !== null && oldAmount > 0) {
-    return round2((oldAmountGel / oldAmount) * newAmount);
+    return roundGel((oldAmountGel / oldAmount) * newAmount);
   }
   return todayGel;
 }

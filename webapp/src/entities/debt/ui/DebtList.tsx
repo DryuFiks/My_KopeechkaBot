@@ -1,5 +1,5 @@
 import { Card, EmptyState, Icon } from "@/shared/ui";
-import { formatGel } from "@/shared/lib/money";
+import { formatMain } from "@/shared/lib/money";
 import type { Debt } from "../model/types";
 
 /** Долги в порядке погашения; «Погашен» отмечает долг закрытым (MKB-060), крестик — удалить ошибочную запись. */
@@ -22,7 +22,7 @@ export function DebtList({
               {i + 1}. {d.name} <small>({d.ratePercent}%)</small>
             </span>
             <span>
-              <b>{formatGel(d.balanceGel)}</b>{" "}
+              <b>{formatMain(d.balanceGel)}</b>{" "}
               <button className="link" aria-label={`Удалить ${d.name}`} onClick={() => onDelete(d.id)}>
                 <Icon name="close" size={18} />
               </button>
