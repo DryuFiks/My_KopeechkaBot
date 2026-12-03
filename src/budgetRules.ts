@@ -1,3 +1,5 @@
+import { roundGel } from "./currencies";
+
 // A suggested budget split — never a rule the app enforces. The user can use it as a
 // starting point for their own /budget limits, or ignore it entirely (MKB-011: "шаблоны
 // бюджета предлагать как опцию, не как универсальную норму").
@@ -34,6 +36,34 @@ export const CATEGORY_KIND_LABEL: Record<CategoryKind, string> = {
 };
 
 export const CATEGORY_KIND_ORDER: CategoryKind[] = ["recurring", "variable", "irregular"];
+
+export interface MonthBudgetRow {
+  limitGel: number | null;
+  spentGel: number;
+  effectiveLimitGel: number | null;
+}
+
+/**
+ * Budget remaining across consecutive calendar months, oldest first, one array of category rows
+ * per month. Only the first month takes its effective limit: its rollover comes from outside the
+ * range. A later month's rollover is the previous month's unspent limit, which that month has
+ * already counted, so only its own limit is added. Returns null when no month has any limit — a
+ * real 0 (fully spent) is never confused with "no budget was set".
+ */
+export function sumBudgetRemaining(months: MonthBudgetRow[][]): number | null {
+  let total = 0;
+  let hasAnyBudget = false;
+  months.forEach((rows, index) => {
+    for (const row of rows) {
+      const limit = index === 0 ? row.effectiveLimitGel : row.limitGel;
+      if (limit !== null) {
+        total += limit - row.spentGel;
+        hasAnyBudget = true;
+      }
+    }
+  });
+  return hasAnyBudget ? roundGel(total) : null;
+}
 
 /**
  * Straight-line projection of month-end spending from the pace so far. An estimate, not a

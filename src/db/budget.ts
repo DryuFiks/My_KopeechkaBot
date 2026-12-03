@@ -1,6 +1,5 @@
 import { pool } from "../db";
-import type { CategoryKind } from "../budgetRules";
-import { roundGel } from "../currencies";
+import { sumBudgetRemaining, type CategoryKind } from "../budgetRules";
 import { monthsInRange, previousMonthStart } from "../period";
 
 export interface BudgetCategoryReport {
@@ -93,10 +92,9 @@ export async function getBudgetReport(
 }
 
 /**
- * Total budget remaining (limit minus spent, summed across every categorized month in
- * [from, to)) for the dashboard's KPI card. Budgets are monthly, so a quarter/year range
- * sums each calendar month inside it. Returns null when no budget exists anywhere in the
- * range — a real 0 (fully spent) is never confused with "no budget was set".
+ * Total budget remaining in [from, to) for the dashboard's KPI card. Budgets are monthly, so a
+ * quarter/year range sums each calendar month inside it — see sumBudgetRemaining for how
+ * rollover is counted. Null when no budget exists anywhere in the range.
  */
 export async function getBudgetRemainingForRange(
   userId: number,
@@ -104,18 +102,11 @@ export async function getBudgetRemainingForRange(
   to: Date,
   timeZone: string,
 ): Promise<number | null> {
-  let total = 0;
-  let hasAnyBudget = false;
+  const reports: BudgetCategoryReport[][] = [];
   for (const month of monthsInRange(from, to, timeZone)) {
-    const report = await getBudgetReport(userId, month.from, month.to, timeZone);
-    for (const row of report) {
-      if (row.effectiveLimitGel !== null) {
-        total += row.effectiveLimitGel - row.spentGel;
-        hasAnyBudget = true;
-      }
-    }
+    reports.push(await getBudgetReport(userId, month.from, month.to, timeZone));
   }
-  return hasAnyBudget ? roundGel(total) : null;
+  return sumBudgetRemaining(reports);
 }
 
 /**
