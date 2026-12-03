@@ -49,7 +49,10 @@ async function renderTrend(userId: number, unit: PeriodUnit, offset: number) {
   const warning = rateWarning(money);
   if (warning) lines.push(warning);
 
-  const text = renderScreen({ title: `Динамика расходов — ${formatPeriodLabel(from, to)}`, lines });
+  const text = renderScreen({
+    title: `Динамика расходов — ${formatPeriodLabel(from, to, settings.timezone)}`,
+    lines,
+  });
   const keyboard = periodSwitchKeyboard("trend", unit, offset, "menu:analytics");
   return { text, keyboard };
 }

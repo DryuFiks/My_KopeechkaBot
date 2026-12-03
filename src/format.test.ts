@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { zonedDateBoundary } from "./timezone";
 import {
   formatBalanceOverview,
   formatBudgetCategoryLine,
@@ -31,28 +32,44 @@ describe("formatSignedAmount", () => {
 });
 
 describe("formatPeriodLabel", () => {
+  // The server runs in UTC while the user is elsewhere: labels must show the user's dates.
+  const serverTimeZone = process.env.TZ;
+  beforeAll(() => {
+    process.env.TZ = "UTC";
+    expect(new Date(2026, 11, 1).getTimezoneOffset()).toBe(0);
+  });
+  afterAll(() => {
+    if (serverTimeZone === undefined) delete process.env.TZ;
+    else process.env.TZ = serverTimeZone;
+  });
+
+  type Ymd = [number, number, number];
+  const label = (from: Ymd, to: Ymd, timeZone = "Asia/Tbilisi") =>
+    formatPeriodLabel(zonedDateBoundary(...from, timeZone), zonedDateBoundary(...to, timeZone), timeZone);
+
   it("labels a single calendar day", () => {
-    const from = new Date(2026, 2, 5);
-    const to = new Date(2026, 2, 6);
-    expect(formatPeriodLabel(from, to)).toBe("5 марта 2026");
+    expect(label([2026, 12, 3], [2026, 12, 4])).toBe("3 декабря 2026");
+  });
+
+  it("labels a day shortened by a DST switch as a single day", () => {
+    expect(label([2026, 3, 29], [2026, 3, 30], "Europe/Berlin")).toBe("29 марта 2026");
   });
 
   it("labels a full calendar month", () => {
-    const from = new Date(2026, 2, 1);
-    const to = new Date(2026, 3, 1);
-    expect(formatPeriodLabel(from, to)).toBe("Март 2026");
+    expect(label([2026, 3, 1], [2026, 4, 1])).toBe("Март 2026");
   });
 
   it("labels a full calendar month across a year boundary", () => {
-    const from = new Date(2026, 11, 1);
-    const to = new Date(2027, 0, 1);
-    expect(formatPeriodLabel(from, to)).toBe("Декабрь 2026");
+    expect(label([2026, 12, 1], [2027, 1, 1])).toBe("Декабрь 2026");
+  });
+
+  it("labels a month for a user west of the server", () => {
+    expect(label([2026, 12, 1], [2027, 1, 1], "America/New_York")).toBe("Декабрь 2026");
   });
 
   it("falls back to an inclusive date range otherwise", () => {
-    const from = new Date(2026, 2, 5);
-    const to = new Date(2026, 2, 12);
-    expect(formatPeriodLabel(from, to)).toBe("05.03.2026 – 11.03.2026");
+    expect(label([2026, 3, 5], [2026, 3, 12])).toBe("05.03.2026 – 11.03.2026");
+    expect(label([2026, 10, 1], [2027, 1, 1])).toBe("01.10.2026 – 31.12.2026");
   });
 });
 

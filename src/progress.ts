@@ -36,7 +36,7 @@ async function monthsWithinLimits(userId: number, timeZone: string, now: Date): 
   for (let i = 0; i < LIMIT_MONTHS_WINDOW; i++) {
     const month = zonedMonthBoundaries(new Date(cursor.getTime() - DAY_MS), timeZone);
     cursor = month.from;
-    const rows = (await getBudgetReport(userId, month.from, month.to)).filter(
+    const rows = (await getBudgetReport(userId, month.from, month.to, timeZone)).filter(
       (r) => r.effectiveLimitGel !== null,
     );
     if (rows.length > 0 && rows.every((r) => r.spentGel <= (r.effectiveLimitGel as number))) count++;

@@ -3,6 +3,8 @@
 // being embedded in a reply, so brackets/asterisks/underscores in notes
 // never break the markup.
 
+import { zonedToday } from "./timezone";
+
 export function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
@@ -88,35 +90,33 @@ const RU_MONTHS_NOMINATIVE = [
   "Декабрь",
 ];
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-function isNextCalendarMonth(from: Date, to: Date): boolean {
-  const sameYearNextMonth = to.getFullYear() === from.getFullYear() && to.getMonth() === from.getMonth() + 1;
-  const yearRollover =
-    from.getMonth() === 11 && to.getMonth() === 0 && to.getFullYear() === from.getFullYear() + 1;
-  return sameYearNextMonth || yearRollover;
+/** `month` is 1–12, as zonedToday returns it. */
+function formatCalendarDate({ year, month, day }: { year: number; month: number; day: number }): string {
+  return `${String(day).padStart(2, "0")}.${String(month).padStart(2, "0")}.${year}`;
 }
 
+/** For a DATE column, which pg returns as server-local midnight: its local parts are the stored date. */
 function formatShortDate(date: Date): string {
-  const day = String(date.getDate()).padStart(2, "0");
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  return `${day}.${month}.${date.getFullYear()}`;
+  return formatCalendarDate({ year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate() });
 }
 
 /**
  * A human label for a [from, to) range: a single day, a whole calendar month,
  * or a generic inclusive date range — so every report says what period it covers.
+ * The bounds are instants, so the dates shown are the ones the user sees in `timeZone`.
  */
-export function formatPeriodLabel(from: Date, to: Date): string {
-  if (to.getTime() - from.getTime() === DAY_MS) {
-    return `${from.getDate()} ${RU_MONTHS_GENITIVE[from.getMonth()]} ${from.getFullYear()}`;
+export function formatPeriodLabel(from: Date, to: Date, timeZone: string): string {
+  const first = zonedToday(timeZone, from);
+  // `to` is exclusive: the instant right before it falls on the last day of the range.
+  const last = zonedToday(timeZone, new Date(to.getTime() - 1));
+  const sameMonth = first.year === last.year && first.month === last.month;
+  if (sameMonth && first.day === last.day) {
+    return `${first.day} ${RU_MONTHS_GENITIVE[first.month - 1]} ${first.year}`;
   }
-  const isFullMonth = from.getDate() === 1 && to.getDate() === 1 && isNextCalendarMonth(from, to);
-  if (isFullMonth) {
-    return `${RU_MONTHS_NOMINATIVE[from.getMonth()]} ${from.getFullYear()}`;
+  if (sameMonth && first.day === 1 && zonedToday(timeZone, to).day === 1) {
+    return `${RU_MONTHS_NOMINATIVE[first.month - 1]} ${first.year}`;
   }
-  const inclusiveTo = new Date(to.getTime() - DAY_MS);
-  return `${formatShortDate(from)} – ${formatShortDate(inclusiveTo)}`;
+  return `${formatCalendarDate(first)} – ${formatCalendarDate(last)}`;
 }
 
 /** Title + lines, or a helpful empty-state instead of a bare "no data". */

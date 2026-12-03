@@ -74,7 +74,7 @@ async function collectDigest(userId: number, timeZone: string, now: Date): Promi
     getSummaryForRange(userId, weekFrom, weekTo),
     getSummaryForRange(userId, prevFrom, weekFrom),
     getExpenseCategoryTotals(userId, weekFrom, weekTo),
-    getBudgetReport(userId, monthRange.from, monthRange.to),
+    getBudgetReport(userId, monthRange.from, monthRange.to, timeZone),
     listGoals(userId),
   ]);
   const goal = goals

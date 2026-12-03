@@ -129,10 +129,13 @@ export function registerHandlers(bot: Bot): void {
       const { from, to } = zonedDayBoundaries(new Date(), settings.timezone);
 
       const summary = await getSummaryForRange(userId, from, to);
-      await ctx.reply(formatSummary("Итоги за сегодня", from, to, summary, moneyFor(settings)), {
-        parse_mode: PARSE_MODE,
-        reply_markup: mainKeyboard,
-      });
+      await ctx.reply(
+        formatSummary("Итоги за сегодня", from, to, summary, moneyFor(settings), settings.timezone),
+        {
+          parse_mode: PARSE_MODE,
+          reply_markup: mainKeyboard,
+        },
+      );
     }),
   );
 
@@ -146,10 +149,13 @@ export function registerHandlers(bot: Bot): void {
       const { from, to } = zonedMonthBoundaries(new Date(), settings.timezone);
 
       const summary = await getSummaryForRange(userId, from, to);
-      await ctx.reply(formatSummary("Итоги за месяц", from, to, summary, moneyFor(settings)), {
-        parse_mode: PARSE_MODE,
-        reply_markup: mainKeyboard,
-      });
+      await ctx.reply(
+        formatSummary("Итоги за месяц", from, to, summary, moneyFor(settings), settings.timezone),
+        {
+          parse_mode: PARSE_MODE,
+          reply_markup: mainKeyboard,
+        },
+      );
     }),
   );
 

@@ -45,7 +45,7 @@ export class FinanceController {
     await copyLimitsFromPreviousMonth(user.id, from, prev.from);
     const [s, categories, daily] = await Promise.all([
       getSummaryForRange(user.id, from, to),
-      getBudgetReport(user.id, from, to),
+      getBudgetReport(user.id, from, to, settings.timezone),
       getExpenseSeries(user.id, from, untilEndOfToday, "day", settings.timezone),
     ]);
     const daysInMonth = Math.round((to.getTime() - from.getTime()) / DAY_MS);

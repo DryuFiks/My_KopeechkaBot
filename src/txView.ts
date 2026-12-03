@@ -21,9 +21,10 @@ export function formatSummary(
   to: Date,
   summary: PeriodSummary,
   money: MainMoney,
+  timeZone: string,
 ): string {
   const lines = [
-    formatPeriodLabel(from, to),
+    formatPeriodLabel(from, to, timeZone),
     "",
     `Доходы: +${money.format(summary.income_gel)}`,
     `Расходы: -${money.format(summary.expense_gel)}`,

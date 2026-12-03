@@ -77,7 +77,7 @@ export function registerMenuActionHandlers(bot: Bot): void {
       const split = suggestBudgetSplit(summary.income_gel);
       const money = moneyFor(settings);
       const text = renderScreen({
-        title: `Шаблон бюджета (50/30/20) — ${formatPeriodLabel(from, to)}`,
+        title: `Шаблон бюджета (50/30/20) — ${formatPeriodLabel(from, to, settings.timezone)}`,
         lines:
           summary.income_gel > 0
             ? [
