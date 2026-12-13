@@ -6,6 +6,7 @@ import {
   getMonthlyTotals,
   getSummaryForRange,
 } from "../../db";
+import { getLoanFlows, getLoansOutstanding, getMonthlyLoanFlows } from "../../db/loans";
 import { getUserSettings } from "../../db/settings";
 import { searchTransactionsForRange } from "../../db/transactions";
 import { parseTransactionFilter } from "../../transactionSearch";
@@ -40,10 +41,13 @@ export class HistoryController {
   @Get()
   async months(@WebUser() user: WebAppUser) {
     const { timezone } = await getUserSettings(user.id);
-    const totals = await getMonthlyTotals(user.id, timezone);
+    const [totals, loans] = await Promise.all([
+      getMonthlyTotals(user.id, timezone),
+      getMonthlyLoanFlows(user.id, timezone),
+    ]);
     const { from } = zonedMonthBoundaries(new Date(), timezone);
     const current = `${from.toLocaleDateString("en-CA", { timeZone: timezone }).slice(0, 7)}`;
-    return { months: buildMonthRows(totals, current) };
+    return { months: buildMonthRows(totals, current, loans) };
   }
 
   /** One month in detail: totals, balance in/out, spending by category and by day. */
@@ -53,18 +57,25 @@ export class HistoryController {
     const { from, to } = monthBounds(key, timezone);
     // For the running month the chart stops at the end of today instead of showing empty future days.
     const seriesTo = new Date(Math.min(to.getTime(), zonedDayBoundaries(new Date(), timezone).to.getTime()));
-    const [summary, openingGel, categories, daily] = await Promise.all([
+    const [summary, balanceGel, lentBeforeGel, loans, categories, daily] = await Promise.all([
       getSummaryForRange(user.id, from, to),
       getBalanceBefore(user.id, from),
+      getLoansOutstanding(user.id, from),
+      getLoanFlows(user.id, from, to),
       getExpenseCategoryTotals(user.id, from, to),
       seriesTo > from ? getExpenseSeries(user.id, from, seriesTo, "day", timezone) : Promise.resolve([]),
     ]);
+    const openingGel = round2(balanceGel - lentBeforeGel);
     return {
       month: key,
       incomeGel: summary.income_gel,
       expenseGel: summary.expense_gel,
       openingGel,
-      closingGel: round2(openingGel + summary.income_gel - summary.expense_gel),
+      closingGel: round2(
+        openingGel + summary.income_gel - summary.expense_gel - loans.lentGel + loans.returnedGel,
+      ),
+      lentGel: loans.lentGel,
+      returnedGel: loans.returnedGel,
       daysInMonth: Math.round((to.getTime() - from.getTime()) / DAY_MS),
       categories,
       daily: daily.map((d) => d.amountGel),

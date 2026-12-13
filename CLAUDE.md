@@ -107,6 +107,11 @@ something) only affect how data is shown and how typed input is read:
   another main currency moves with the rate. A new currency = `src/currencies.ts`,
   `webapp/src/shared/lib/money.ts` and a migration for the CHECK constraints (NBG must publish it).
 
+### Money lent to others (`loans`, not `debts`)
+`debts` is what the user owes; `loans` (`db/loans.ts`, `loanRules.ts`) is what others owe the user. A loan
+is never a transaction: it lowers the balance until returned, but does not count as expense or income.
+Anything that shows a balance must subtract open loans; the «можно сегодня» allowance deliberately doesn't.
+
 ### Pure-module split (important for testability)
 `src/db.ts` imports `pg` and throws at import time if `DATABASE_URL` is unset — so does anything
 that imports `db.ts`, transitively (`currency.ts` does, via the rate cache). Several modules were
@@ -150,6 +155,7 @@ stay under Telegram's 64-byte callback_data limit) · `undo:<txId>` · `<prefix>
 (`confirmActionKeyboard`, for irreversible actions) · `<prefix>:<page>` (pagination) ·
 `dash:<unit>:<offset>` / `trend:<unit>:<offset>` (period switchers, `keyboards/period.ts`) ·
 `stats:<offset>` / `stat_drill:<offset>:<index>:<page>` · `paypause:<id>` / `payrem:<id>:record|skip`
+· `action:lend` / `lend:…` (loan wizard) · `loan:<id>:return|reopen|snooze|mute` / `loandel:<id>:ask|yes|no`
 · `settings:currency:<CUR>` / `settings:notify|evening|digest:toggle` / `settings:reset` ·
 `evening:nospend|off` / `digest:off` (buttons under the evening reminder and the weekly digest).
 

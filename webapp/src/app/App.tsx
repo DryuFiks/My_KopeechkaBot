@@ -9,7 +9,6 @@ import { AddExpensePage, AddIncomePage } from "@/pages/add-expense";
 import { ProgressToasts } from "@/widgets/progress-toasts";
 import { QuickAdd, type QuickAddPreset } from "@/features/quick-add";
 import { fetchSettings } from "@/entities/plan";
-import { undoTransaction } from "@/entities/transaction";
 import { ActionToast, Status } from "@/shared/ui";
 import { useAsync } from "@/shared/lib/useAsync";
 import { useMainMoney } from "@/shared/lib/useMainMoney";
@@ -35,7 +34,7 @@ const PAGES: Record<TabId, (props: PageProps) => JSX.Element> = {
 function Tabs({ restartOnboarding }: { restartOnboarding: () => void }) {
   const [tab, setTab] = useState<TabId>("overview");
   const [sheet, setSheet] = useState<QuickAddPreset | null>(null);
-  const [saved, setSaved] = useState<{ id: number; text: string } | null>(null);
+  const [saved, setSaved] = useState<{ key: string; text: string; undo: () => Promise<unknown> } | null>(null);
   // Смена ключа перерисовывает текущую вкладку со свежими данными после записи или отмены.
   const [refresh, setRefresh] = useState(0);
   const goHome = useCallback(() => setTab("overview"), []);
@@ -66,9 +65,9 @@ function Tabs({ restartOnboarding }: { restartOnboarding: () => void }) {
         <QuickAdd
           preset={sheet}
           onClose={closeSheet}
-          onSaved={(id, text) => {
+          onSaved={(key, text, undo) => {
             setSheet(null);
-            setSaved({ id, text });
+            setSaved({ key, text, undo });
             setRefresh((r) => r + 1);
           }}
           onStepwise={(type) => {
@@ -79,13 +78,13 @@ function Tabs({ restartOnboarding }: { restartOnboarding: () => void }) {
       )}
       {saved && (
         <ActionToast
-          key={saved.id}
+          key={saved.key}
           text={saved.text}
           actionLabel="Отменить"
           onDone={hideSaved}
           onAction={() => {
             setSaved(null);
-            void undoTransaction(saved.id).finally(() => setRefresh((r) => r + 1));
+            void saved.undo().finally(() => setRefresh((r) => r + 1));
           }}
         />
       )}

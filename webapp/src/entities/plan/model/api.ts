@@ -46,6 +46,9 @@ export interface PlanSummary {
   expenseGel: number;
   /** carryOver + factIncome − expense. */
   balanceGel: number;
+  /** Сколько было в долгу у других на начало месяца и как это изменилось за месяц (MKB-071). */
+  lentBeforeGel: number;
+  loanNetGel: number;
   mandatoryGel: number;
   debtMinimumsGel: number;
   freeMonthGel: number;

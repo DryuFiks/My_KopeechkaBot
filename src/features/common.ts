@@ -1,4 +1,5 @@
 import { Context } from "grammy";
+import { getSummaryForRange } from "../db";
 import { getBudgetReport } from "../db/budget";
 import { getUserSettings } from "../db/settings";
 import type { SupportedCurrency } from "../currencies";
@@ -7,6 +8,7 @@ import { rateWarning } from "../displayMoney";
 import { mainKeyboard } from "../keyboards";
 import {
   formatBudgetCategoryLine,
+  formatMonthResult,
   formatPeriodLabel,
   renderScreen,
   PARSE_MODE,
@@ -30,6 +32,21 @@ export type Flow = {
 };
 
 export const flows = new Map<number, Flow>();
+
+/** MKB-071: the «дать в долг» wizard — its own shape, driven by the same single text handler. */
+export type LoanFlow = {
+  stage: "currency" | "amount" | "borrower" | "due" | "note" | "confirm";
+  currency?: SupportedCurrency;
+  amount?: number;
+  borrower?: string;
+  /** "YYYY-MM-DD" in the user's calendar. */
+  dueDate?: string;
+  note?: string | null;
+};
+
+export const loanFlows = new Map<number, LoanFlow>();
+const NO_LIMITS_HINT =
+  "На этот месяц лимиты не заданы. Пришлите: /budget Категория сумма (например: /budget Еда 500)";
 export const currentMonthKey = (timeZone: string) => zonedMonthKey(new Date(), timeZone);
 
 /** Bar + the exact plan/fact/deviation line underneath it — the bar alone is never the only source of truth. */
@@ -44,7 +61,10 @@ function formatBudgetRowWithBar(row: BudgetCategoryReport, money: GelFormatter):
 export async function showBudget(ctx: Context, userId: number): Promise<void> {
   const settings = await getUserSettings(userId);
   const { from, to } = zonedMonthBoundaries(new Date(), settings.timezone);
-  const report = await getBudgetReport(userId, from, to, settings.timezone);
+  const [report, summary] = await Promise.all([
+    getBudgetReport(userId, from, to, settings.timezone),
+    getSummaryForRange(userId, from, to),
+  ]);
   const money = moneyFor(settings);
 
   const lines: string[] = [];
@@ -70,15 +90,18 @@ export async function showBudget(ctx: Context, userId: number): Promise<void> {
       lines.push(`Отклонение: ${sign}${money.format(diff)} (${sign}${percent}%)`);
     }
   }
+  if (summary.income_gel > 0 || summary.expense_gel > 0) {
+    if (report.length === 0) lines.push(NO_LIMITS_HINT);
+    lines.push("", ...formatMonthResult(summary.income_gel, summary.expense_gel, money.format));
+  }
   const warning = rateWarning(money);
-  if (warning && report.length > 0) lines.push(warning);
+  if (warning && lines.length > 0) lines.push(warning);
   while (lines[lines.length - 1] === "") lines.pop();
 
   const text = renderScreen({
     title: `Бюджет — ${formatPeriodLabel(from, to, settings.timezone)}`,
     lines,
-    emptyText:
-      "На этот месяц лимиты не заданы. Пришлите: /budget Категория сумма (например: /budget Еда 500)",
+    emptyText: NO_LIMITS_HINT,
   });
   await ctx.reply(text, { parse_mode: PARSE_MODE, reply_markup: mainKeyboard });
 }

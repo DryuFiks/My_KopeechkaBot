@@ -2,7 +2,7 @@ import { Bot, Context } from "grammy";
 import { getCategoryOptions } from "../categoryOptions";
 import { getUserSettings } from "../db/settings";
 import { editOrReply } from "../editOrReply";
-import { Flow, flows } from "../features/common";
+import { Flow, flows, loanFlows } from "../features/common";
 import { formatSignedAmount } from "../format";
 import {
   cancelKeyboard,
@@ -28,6 +28,7 @@ export function amountPrompt(flow: Flow): string {
 /** Begins the wizard: currency → category → amount → confirm (with an optional comment). */
 export async function startAddFlow(ctx: Context, userId: number, type: TransactionType): Promise<void> {
   const { displayCurrency } = await getUserSettings(userId);
+  loanFlows.delete(userId);
   flows.set(userId, { type, stage: "currency" });
   const title = type === "expense" ? "➖ Расход" : "➕ Доход";
   await editOrReply(ctx, `${title}\nВыберите валюту:`, { reply_markup: currencyKeyboard(displayCurrency) });

@@ -9,6 +9,7 @@ const USER_TABLES = [
   "recurring",
   "savings_goals",
   "debts",
+  "loans",
   "income_receipts",
   "income_sources",
   "planned_expenses",

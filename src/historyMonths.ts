@@ -12,10 +12,17 @@ export interface MonthTotals {
   operations: number;
 }
 
+/** Money lent and returned in a month (MKB-071): moves the balance, but is neither income nor expense. */
+export interface MonthLoanFlow {
+  month: MonthKey;
+  lentGel: number;
+  returnedGel: number;
+}
+
 export interface MonthRow extends MonthTotals {
   /** Balance carried in from all earlier months. */
   openingGel: number;
-  /** openingGel + income − expense. */
+  /** openingGel + income − expense − lent + returned. */
   closingGel: number;
 }
 
@@ -32,14 +39,24 @@ export function nextMonthKey(key: MonthKey): MonthKey {
  * Every month from the earliest one with data up to `currentMonth` (missing months are zeros),
  * newest first. With no data at all the current month alone is returned.
  */
-export function buildMonthRows(totals: MonthTotals[], currentMonth: MonthKey): MonthRow[] {
+export function buildMonthRows(
+  totals: MonthTotals[],
+  currentMonth: MonthKey,
+  loans: MonthLoanFlow[] = [],
+): MonthRow[] {
   const byMonth = new Map(totals.map((t) => [t.month, t]));
-  const first = totals.reduce<MonthKey>((min, t) => (t.month < min ? t.month : min), currentMonth);
+  const loansByMonth = new Map(loans.map((l) => [l.month, l]));
+  const first = [...totals, ...loans].reduce<MonthKey>(
+    (min, t) => (t.month < min ? t.month : min),
+    currentMonth,
+  );
   const rows: MonthRow[] = [];
   let balance = 0;
   for (let key = first; key <= currentMonth; key = nextMonthKey(key)) {
     const t = byMonth.get(key) ?? { month: key, incomeGel: 0, expenseGel: 0, operations: 0 };
-    const closingGel = round2(balance + t.incomeGel - t.expenseGel);
+    const loan = loansByMonth.get(key);
+    const loanNet = loan ? loan.returnedGel - loan.lentGel : 0;
+    const closingGel = round2(balance + t.incomeGel - t.expenseGel + loanNet);
     rows.push({ ...t, openingGel: round2(balance), closingGel });
     balance = closingGel;
   }

@@ -1,5 +1,11 @@
 import { useState } from "react";
-import { fetchHistory, fetchHistoryMonth, pickMonth, type HistoryMonth } from "@/entities/history";
+import {
+  fetchHistory,
+  fetchHistoryMonth,
+  pickMonth,
+  type HistoryMonth,
+  type HistoryMonthDetail,
+} from "@/entities/history";
 import { BarChart, Card, DonutChart, donutColor, EmptyState, Status } from "@/shared/ui";
 import { MonthTransactions } from "./MonthTransactions";
 import { monthLabel } from "@/shared/lib/date";
@@ -14,6 +20,40 @@ function Delta({ now, before }: { now: number; before: number | undefined }) {
     <span className={`spend-delta${diff > 0 ? " bad" : ""}`} title="К прошлому месяцу">
       {diff > 0 ? "↑" : "↓"} {formatMain(Math.abs(diff))}
     </span>
+  );
+}
+
+/** Доход, расход и их разница за месяц (MKB-070), затем остаток. */
+function MonthSummary({ d }: { d: HistoryMonthDetail }) {
+  const net = Math.round((d.incomeGel - d.expenseGel) * 100) / 100;
+  return (
+    <div className="month-summary">
+      <span>Доход</span>
+      <b>{formatMain(d.incomeGel)}</b>
+      <span>Расход</span>
+      <b>{formatMain(d.expenseGel)}</b>
+      <span>Итог месяца</span>
+      <b className={net < 0 ? "bad" : undefined}>
+        {net > 0 ? "+" : ""}
+        {formatMain(net)}
+      </b>
+      <span>Остаток с прошлых</span>
+      <b>{formatMain(d.openingGel)}</b>
+      {d.lentGel > 0 && (
+        <>
+          <span>Дано в долг</span>
+          <b>{formatMain(d.lentGel)}</b>
+        </>
+      )}
+      {d.returnedGel > 0 && (
+        <>
+          <span>Вернули</span>
+          <b>{formatMain(d.returnedGel)}</b>
+        </>
+      )}
+      <span>Остаток на конец</span>
+      <b className={d.closingGel < 0 ? "bad" : undefined}>{formatMain(d.closingGel)}</b>
+    </div>
   );
 }
 
@@ -66,14 +106,7 @@ function MonthView({ month, previous }: { month: string; previous?: HistoryMonth
             ))}
           </Card>
           <Card title="Итоги месяца">
-            <div className="month-summary">
-              <span>Остаток с прошлых</span>
-              <b>{formatMain(d.openingGel)}</b>
-              <span>Доход</span>
-              <b>{formatMain(d.incomeGel)}</b>
-              <span>Остаток на конец</span>
-              <b className={d.closingGel < 0 ? "bad" : undefined}>{formatMain(d.closingGel)}</b>
-            </div>
+            <MonthSummary d={d} />
           </Card>
           <MonthTransactions month={month} onChanged={state.reload} />
         </>

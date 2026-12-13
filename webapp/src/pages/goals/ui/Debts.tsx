@@ -7,7 +7,7 @@ import { DebtPayoffPlan } from "@/features/debt-payoff-plan";
 import { useAsync } from "@/shared/lib/useAsync";
 import { Status } from "@/shared/ui";
 
-/** «Цели → Гасить»: долги, стратегия и план погашения. */
+/** «Цели → Долги → Я должен»: долги, стратегия и план погашения. */
 export function Debts() {
   const [strategy, setStrategy] = useState<Strategy>("avalanche");
   const debts = useAsync(fetchDebts);

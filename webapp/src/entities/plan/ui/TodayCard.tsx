@@ -104,8 +104,14 @@ export function TodayCard({ s }: { s: PlanSummary }) {
             />
             <div className="row">
               <span>Остаток с прошлых месяцев</span>
-              <b>{fmt(s.carryOverGel)}</b>
+              <b>{fmt(s.carryOverGel - s.lentBeforeGel)}</b>
             </div>
+            {s.loanNetGel !== 0 && (
+              <div className="row">
+                <span>{s.loanNetGel > 0 ? "Дали в долг" : "Вернули вам"}</span>
+                <b>{fmt(Math.abs(s.loanNetGel))}</b>
+              </div>
+            )}
             <div className="row">
               <span>Всего на руках</span>
               <b className={s.balanceGel < 0 ? "bad" : undefined}>{fmt(s.balanceGel)}</b>

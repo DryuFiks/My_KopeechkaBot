@@ -31,6 +31,22 @@ export function formatSignedAmount(
 export type GelFormatter = (amountGel: number) => string;
 export const inGel: GelFormatter = (amountGel) => formatMoney(amountGel, "GEL");
 
+/** MKB-070: the month's bottom line (income minus expense), spelled out so the sign can't be missed. */
+export function formatMonthResult(
+  incomeGel: number,
+  expenseGel: number,
+  money: GelFormatter = inGel,
+): string[] {
+  const net = Math.round((incomeGel - expenseGel) * 100) / 100;
+  const result =
+    net > 0
+      ? `+${money(net)} (в плюсе)`
+      : net < 0
+        ? `${money(net)} (потрачено больше, чем получено)`
+        : money(0);
+  return [`Доход: ${money(incomeGel)}`, `Расход: ${money(expenseGel)}`, `Итог месяца: ${result}`];
+}
+
 /** One NBG rate line; cheap currencies are quoted per 100 units so the digits don't vanish. */
 export function formatRate(currency: string, rateToGel: number): string {
   const units = rateToGel < 0.1 ? 100 : 1;

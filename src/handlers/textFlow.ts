@@ -8,7 +8,8 @@ import { trackEvent } from "../db/events";
 import { announceProgress } from "../features/progress";
 import { parseAmountLine, parseBareAmount, parseTransactionMessage, isParseError } from "../parser";
 import { formatBalanceOverview, formatSignedAmount, PARSE_MODE } from "../format";
-import { flows } from "../features/common";
+import { flows, loanFlows } from "../features/common";
+import { handleLoanText, registerLoanFlowHandlers } from "./loanFlow";
 import { amountPrompt, confirmText, registerAddFlowHandlers } from "./addFlow";
 import { recordIdempotentGuardHit } from "../metrics";
 import { safe, safeCallback } from "../middleware/safe";
@@ -20,6 +21,7 @@ import { safe, safeCallback } from "../middleware/safe";
  */
 export function registerTextFlowHandlers(bot: Bot): void {
   registerAddFlowHandlers(bot);
+  registerLoanFlowHandlers(bot);
 
   bot.on(
     "message:text",
@@ -27,6 +29,12 @@ export function registerTextFlowHandlers(bot: Bot): void {
       const uid = ctx.from?.id;
       const text = ctx.message.text.trim();
       if (!uid || text.startsWith("/")) return;
+
+      const loan = loanFlows.get(uid);
+      if (loan) {
+        await handleLoanText(ctx, uid, loan, text);
+        return;
+      }
 
       const flow = flows.get(uid);
       if (flow) {
@@ -150,6 +158,7 @@ export function registerTextFlowHandlers(bot: Bot): void {
       }
       if (match[1] === "cancel") {
         flows.delete(uid);
+        loanFlows.delete(uid);
         await ctx.answerCallbackQuery({ text: "Отменено" });
         await ctx.editMessageText("Действие отменено.", { reply_markup: mainKeyboard }).catch(() => {});
         return;

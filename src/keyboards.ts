@@ -20,6 +20,9 @@ export const financeKeyboard = new InlineKeyboard()
   .row()
   .text("🧾 История", "action:history")
   .row()
+  .text("🤝 Дать в долг", "action:lend")
+  .text("📒 Мне должны", "action:loans")
+  .row()
   .text("⬅️ Главное меню", "menu:main");
 
 export const analyticsKeyboard = new InlineKeyboard()
@@ -107,6 +110,45 @@ export const commentKeyboard = new InlineKeyboard()
 /** The specific transaction id is embedded in the callback so a duplicate tap is idempotent. */
 export function undoKeyboard(transactionId: number): InlineKeyboard {
   return withMainMenuRows(new InlineKeyboard().text("↩️ Отменить", `undo:${transactionId}`));
+}
+
+/** MKB-071: the «дать в долг» wizard. */
+export function lendCurrencyKeyboard(preferred: SupportedCurrency = "GEL") {
+  const keyboard = new InlineKeyboard();
+  for (const c of [preferred, ...SUPPORTED_CURRENCIES.filter((c) => c !== preferred)]) {
+    keyboard.text(c, `lend:cur:${c}`);
+  }
+  return keyboard.row().text("❌ Отмена", "flow:cancel");
+}
+
+export const lendDueKeyboard = new InlineKeyboard()
+  .text("Через неделю", "lend:due:week")
+  .text("Через месяц", "lend:due:month")
+  .row()
+  .text("❌ Отмена", "flow:cancel");
+
+export const lendNoteKeyboard = new InlineKeyboard()
+  .text("Без комментария", "lend:nonote")
+  .text("❌ Отмена", "flow:cancel");
+
+export const lendConfirmKeyboard = new InlineKeyboard()
+  .text("✅ Сохранить", "lend:save")
+  .text("❌ Отмена", "flow:cancel");
+
+/** Undo deletes the loan just made, as if the money was never lent. */
+export function loanSavedKeyboard(loanId: number): InlineKeyboard {
+  return withMainMenuRows(
+    new InlineKeyboard().text("↩️ Отменить", `loandel:${loanId}:yes`).text("📒 Мне должны", "action:loans"),
+  );
+}
+
+/** Under the reminder; «Не напоминать» is how this scheduled message is switched off. */
+export function loanReminderKeyboard(loanId: number): InlineKeyboard {
+  return new InlineKeyboard()
+    .text("✅ Вернул", `loan:${loanId}:return`)
+    .text("⏰ Через 3 дня", `loan:${loanId}:snooze`)
+    .row()
+    .text("🔕 Не напоминать", `loan:${loanId}:mute`);
 }
 
 /**
