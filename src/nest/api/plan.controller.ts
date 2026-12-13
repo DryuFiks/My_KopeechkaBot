@@ -16,6 +16,7 @@ import { roundGel } from "../../currencies";
 import { gelPerUnit } from "../../displayCurrency";
 import { getBalanceBefore, getSummaryForRange } from "../../db";
 import { listDebts } from "../../db/debts";
+import { getLoansOutstanding } from "../../db/loans";
 import {
   createIncomeSource,
   createPlannedExpense,
@@ -141,13 +142,16 @@ export class PlanController {
     const plan = await this.plan(user);
     const { settings, now, month } = await monthContext(user.id);
     const day = zonedDayBoundaries(now, settings.timezone);
-    const [debts, spent, carryOverGel, spentToday, recordedDays] = await Promise.all([
-      listDebts(user.id),
-      getSummaryForRange(user.id, month.from, month.to),
-      getBalanceBefore(user.id, month.from),
-      getSummaryForRange(user.id, day.from, day.to),
-      getRecordedDays(user.id, settings.timezone),
-    ]);
+    const [debts, spent, carryOverGel, spentToday, recordedDays, lentNowGel, lentBeforeGel] =
+      await Promise.all([
+        listDebts(user.id),
+        getSummaryForRange(user.id, month.from, month.to),
+        getBalanceBefore(user.id, month.from),
+        getSummaryForRange(user.id, day.from, day.to),
+        getRecordedDays(user.id, settings.timezone),
+        getLoansOutstanding(user.id),
+        getLoansOutstanding(user.id, month.from),
+      ]);
 
     let ratesMissing = false;
     const toGel = (amount: number, cur: Parameters<typeof convertToGel>[1]): number => {
@@ -195,7 +199,10 @@ export class PlanController {
       carryOverGel,
       factIncomeGel,
       expenseGel: spent.expense_gel,
-      balanceGel: roundGel(carryOverGel + factIncomeGel - spent.expense_gel),
+      // MKB-071: money lent out is not on hand; the daily allowance above is left as it was.
+      balanceGel: roundGel(carryOverGel + factIncomeGel - spent.expense_gel - lentNowGel),
+      lentBeforeGel,
+      loanNetGel: roundGel(lentNowGel - lentBeforeGel),
       mandatoryGel,
       debtMinimumsGel,
       freeMonthGel,

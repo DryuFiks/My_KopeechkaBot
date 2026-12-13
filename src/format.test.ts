@@ -6,6 +6,7 @@ import {
   formatDelta,
   formatGoalProgress,
   formatMoney,
+  formatMonthResult,
   formatPercentDelta,
   formatPeriodLabel,
   formatSignedAmount,
@@ -320,5 +321,25 @@ describe("paginate", () => {
 
   it("always reports at least one page for an empty list", () => {
     expect(paginate([], 0, 10)).toEqual({ items: [], page: 0, totalPages: 1 });
+  });
+});
+
+describe("formatMonthResult (MKB-070)", () => {
+  it("shows income, expense and a positive bottom line", () => {
+    expect(formatMonthResult(1000, 700)).toEqual([
+      "Доход: 1000.00 GEL",
+      "Расход: 700.00 GEL",
+      "Итог месяца: +300.00 GEL (в плюсе)",
+    ]);
+  });
+
+  it("says in words when more was spent than earned", () => {
+    expect(formatMonthResult(1000, 1200)[2]).toBe(
+      "Итог месяца: -200.00 GEL (потрачено больше, чем получено)",
+    );
+  });
+
+  it("has no sign or remark at zero, floating noise included", () => {
+    expect(formatMonthResult(0.3, 0.1 + 0.2)[2]).toBe("Итог месяца: 0.00 GEL");
   });
 });

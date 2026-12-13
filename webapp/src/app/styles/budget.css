@@ -23,6 +23,8 @@
 .month-chips::-webkit-scrollbar { display: none; }
 .month-chips .chip { flex: none; background: var(--color-surface); color: var(--color-text); }
 .month-chips .chip.is-active { background: var(--color-accent); color: var(--color-on-accent); }
+.loan-details { display: grid; gap: var(--space-2); margin-bottom: var(--space-3); }
+.loan-details .month-chips { margin-bottom: 0; }
 .spend-total { display: flex; align-items: center; gap: var(--space-3); }
 .spend-total b { font-size: 32px; line-height: 1.1; }
 .spend-delta { padding: 2px var(--space-2); border-radius: var(--radius-pill); background: var(--color-fill); font-size: var(--text-s); }

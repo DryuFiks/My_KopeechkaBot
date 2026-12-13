@@ -1,14 +1,23 @@
 import { useEffect, useState } from "react";
-import { createTransaction, fetchCategoryOptions, type TransactionType } from "@/entities/transaction";
+import { createLoan, deleteLoan } from "@/entities/loan";
+import {
+  createTransaction,
+  fetchCategoryOptions,
+  undoTransaction,
+  type TransactionType,
+} from "@/entities/transaction";
 import { Icon, Segmented, Sheet } from "@/shared/ui";
 import { CURRENCIES, CURRENCY_SIGN, formatMoney, mainCurrency, type Currency } from "@/shared/lib/money";
 import { parseAmount, useAction } from "@/shared/lib/useAction";
 import { haptic } from "@/shared/lib/telegram";
 import { pressKey, type Key } from "./lib/keypad";
 import { readLastCurrency, saveLastCurrency } from "./lib/lastCurrency";
+import { LoanDetails } from "./LoanDetails";
+
+export type QuickAddType = TransactionType | "loan";
 
 export interface QuickAddPreset {
-  type: TransactionType;
+  type: QuickAddType;
   category?: string;
 }
 
@@ -27,10 +36,11 @@ export function QuickAdd({
 }: {
   preset: QuickAddPreset;
   onClose: () => void;
-  onSaved: (id: number, text: string) => void;
+  onSaved: (key: string, text: string, undo: () => Promise<unknown>) => void;
   onStepwise: (type: TransactionType) => void;
 }) {
-  const [type, setType] = useState<TransactionType>(preset.type);
+  const [type, setType] = useState<QuickAddType>(preset.type);
+  const [loan, setLoan] = useState({ borrower: "", dueDate: "" });
   const [value, setValue] = useState("");
   const [currency, setCurrency] = useState<Currency>(() => readLastCurrency(mainCurrency()) ?? mainCurrency());
   const [categories, setCategories] = useState<string[]>([]);
@@ -41,6 +51,7 @@ export function QuickAdd({
   const save = useAction();
 
   useEffect(() => {
+    if (type === "loan") return;
     let alive = true;
     fetchCategoryOptions(type)
       .then((r) => alive && setCategories(r.categories))
@@ -51,13 +62,28 @@ export function QuickAdd({
   }, [type]);
 
   const amount = parseAmount(value);
-  const valid = Number.isFinite(amount) && amount > 0;
+  const borrower = loan.borrower.trim();
+  const amountOk = Number.isFinite(amount) && amount > 0;
+  const valid = amountOk && (type !== "loan" || (borrower !== "" && loan.dueDate !== ""));
   const chosen = category === OTHER ? custom.trim() : category;
   const shown = preset.category && !categories.includes(preset.category) ? [preset.category, ...categories] : categories;
-  const sign = type === "expense" ? "−" : "+";
+  const sign = type === "income" ? "+" : "−";
+  const missing = !amountOk ? "Введите сумму" : "Укажите, кому и когда вернёт";
 
   async function submit() {
-    const created = await createTransaction({
+    if (type === "loan") {
+      const { id } = await createLoan({
+        borrower,
+        amount,
+        currency,
+        note: note.trim() || null,
+        dueDate: loan.dueDate,
+      });
+      saveLastCurrency(currency, mainCurrency());
+      onSaved(`loan:${id}`, `В долг: ${formatMoney(amount, currency)} · ${borrower}`, () => deleteLoan(id));
+      return;
+    }
+    const { id } = await createTransaction({
       type,
       amount,
       currency,
@@ -65,7 +91,8 @@ export function QuickAdd({
       note: note.trim() || null,
     });
     saveLastCurrency(currency, mainCurrency());
-    onSaved(created.id, `Записано: ${sign}${formatMoney(amount, currency)}${chosen ? ` · ${chosen}` : ""}`);
+    const text = `Записано: ${sign}${formatMoney(amount, currency)}${chosen ? ` · ${chosen}` : ""}`;
+    onSaved(`tx:${id}`, text, () => undoTransaction(id));
   }
 
   return (
@@ -75,6 +102,7 @@ export function QuickAdd({
         options={[
           { id: "expense", label: "Расход" },
           { id: "income", label: "Доход" },
+          { id: "loan", label: "В долг" },
         ]}
         value={type}
         onChange={(t) => {
@@ -100,26 +128,29 @@ export function QuickAdd({
           </button>
         ))}
       </div>
-      <div className="month-chips" role="group" aria-label="Категория">
-        {shown.map((c) => (
+      {type === "loan" && <LoanDetails value={loan} onChange={setLoan} />}
+      {type !== "loan" && (
+        <div className="month-chips" role="group" aria-label="Категория">
+          {shown.map((c) => (
+            <button
+              key={c}
+              className={`chip${c === category ? " is-active" : ""}`}
+              aria-pressed={c === category}
+              onClick={() => setCategory(c === category ? "" : c)}
+            >
+              {c}
+            </button>
+          ))}
           <button
-            key={c}
-            className={`chip${c === category ? " is-active" : ""}`}
-            aria-pressed={c === category}
-            onClick={() => setCategory(c === category ? "" : c)}
+            className={`chip${category === OTHER ? " is-active" : ""}`}
+            aria-pressed={category === OTHER}
+            onClick={() => setCategory(OTHER)}
           >
-            {c}
+            <Icon name="plus" size={16} /> Другая
           </button>
-        ))}
-        <button
-          className={`chip${category === OTHER ? " is-active" : ""}`}
-          aria-pressed={category === OTHER}
-          onClick={() => setCategory(OTHER)}
-        >
-          <Icon name="plus" size={16} /> Другая
-        </button>
-      </div>
-      {category === OTHER && (
+        </div>
+      )}
+      {type !== "loan" && category === OTHER && (
         <div className="form">
           <input
             aria-label="Название категории"
@@ -162,16 +193,18 @@ export function QuickAdd({
         </button>
       )}
       <button className="primary wide" disabled={!valid || save.busy} onClick={() => void save.run(submit)}>
-        <Icon name="check" /> {valid ? `Сохранить ${sign}${formatMoney(amount, currency)}` : "Введите сумму"}
+        <Icon name="check" /> {valid ? `Сохранить ${sign}${formatMoney(amount, currency)}` : missing}
       </button>
       {save.error && (
         <p className="hint" role="alert">
           {save.error}
         </p>
       )}
-      <button className="link center" onClick={() => onStepwise(type)}>
-        Пошаговый ввод
-      </button>
+      {type !== "loan" && (
+        <button className="link center" onClick={() => onStepwise(type)}>
+          Пошаговый ввод
+        </button>
+      )}
     </Sheet>
   );
 }

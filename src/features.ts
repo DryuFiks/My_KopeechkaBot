@@ -11,6 +11,7 @@ import { registerHealthHandlers } from "./features/health";
 import { registerProgressHandlers } from "./features/progress";
 import { registerFeedbackHandlers } from "./features/feedback";
 import { registerReminderHandlers } from "./features/reminders";
+import { registerLoanHandlers } from "./features/loans";
 
 export function registerFeatureHandlers(bot: Bot): void {
   registerAnalyticsHandlers(bot);
@@ -25,4 +26,5 @@ export function registerFeatureHandlers(bot: Bot): void {
   registerProgressHandlers(bot);
   registerFeedbackHandlers(bot);
   registerReminderHandlers(bot);
+  registerLoanHandlers(bot);
 }

@@ -19,6 +19,9 @@ export interface HistoryMonthDetail {
   expenseGel: number;
   openingGel: number;
   closingGel: number;
+  /** Дано в долг и возвращено за этот месяц (MKB-071). */
+  lentGel: number;
+  returnedGel: number;
   daysInMonth: number;
   categories: { category: string | null; amountGel: number }[];
   daily: number[];

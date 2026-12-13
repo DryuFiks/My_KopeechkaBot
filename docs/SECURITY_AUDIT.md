@@ -46,6 +46,9 @@ Docker-инфраструктуры; добавление их — отдель�
 | `paypause:<id>` | `features/payments.ts` | `UPDATE ... WHERE id=$1 AND user_id=$2` |
 | `delpay:<id>:yes\|no` | `features/payments.ts` | `DELETE ... WHERE id=$1 AND user_id=$2` |
 | `payrem:<id>:record\|skip` | `features/payments.ts` | `findPayment(ctx.from.id, id)` + напоминание изначально отправлено только владельцу |
+| `loan:<id>:return\|reopen\|snooze\|mute` | `features/loans.ts` | `UPDATE loans ... WHERE id=$1 AND user_id=$2` |
+| `loandel:<id>:ask\|yes\|no` | `features/loans.ts` | `DELETE FROM loans WHERE id=$1 AND user_id=$2` |
+| `/api/loans/:id` (MKB-072) | `nest/api/loans.controller.ts` | те же функции `db/loans.ts`, id пользователя только из initData |
 | `delgoal:<id>:yes\|no` | `features/goals.ts` | `UPDATE ... WHERE id=$1 AND user_id=$2` |
 | `cat:<index>` | `handlers/textFlow.ts` | не id в БД — индекс в `flow.categoryOptions`, привязанном к `flows.get(uid)` в памяти процесса |
 | `PUT /api/transactions/:id` (MKB-053) | `nest/api/transactions.controller.ts` | `findTransaction` и `UPDATE ... WHERE id=$1 AND user_id=$2`; чужой id → 404, строка не меняется (проверено интеграционно); сумма в лари считается на сервере |
@@ -79,6 +82,7 @@ id по возрастающей нумерации не даёт доступа
 | Отмена операции (`undo:<id>`, `undocmd:<id>:yes`) | `DELETE ... WHERE id=... RETURNING *` — второй вызов находит 0 строк, явно сообщает «уже отменено» |
 | Удаление платежа/закрытие цели (`delpay`, `delgoal`) | `DELETE`/`UPDATE ... WHERE active` — второй вызов находит 0 строк |
 | Напоминание о платеже (`payrem:<id>:record`) | `last_notified` не даёт планировщику прислать повторное напоминание в тот же день; сам тап дополнительно защищён `Set<number>` от гонки одновременных callback |
+| Долг (`lend:save`, `loan:<id>:return`) | мастер убирается из `loanFlows` до первого `await`; повторное «Вернул» находит 0 строк; напоминание после отправки снимает `remind_on` |
 | Навигация по меню (`menu:*`, `dash:*`, `stats:*`, `trend:*`) | Idempotent by construction — рендерят состояние заново, без побочных эффектов |
 
 Все перечисленные случаи подсчитываются в `src/metrics.ts` (`recordIdempotentGuardHit`)

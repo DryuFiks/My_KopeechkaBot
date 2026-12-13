@@ -32,3 +32,26 @@ describe("buildMonthRows", () => {
     expect(rows[0]).toMatchObject({ openingGel: 600, closingGel: 514.5 });
   });
 });
+
+describe("buildMonthRows with loans (MKB-071)", () => {
+  it("lowers the balance when money is lent and restores it on return, leaving income and expense alone", () => {
+    const rows = buildMonthRows(
+      [{ month: "2026-11", incomeGel: 1000, expenseGel: 300, operations: 2 }],
+      "2026-12",
+      [
+        { month: "2026-11", lentGel: 200, returnedGel: 0 },
+        { month: "2026-12", lentGel: 0, returnedGel: 200 },
+      ],
+    );
+    expect(rows.map((r) => [r.month, r.openingGel, r.closingGel, r.expenseGel])).toEqual([
+      ["2026-12", 500, 700, 0],
+      ["2026-11", 0, 500, 300],
+    ]);
+  });
+
+  it("starts the history at a loan made before the first operation", () => {
+    const rows = buildMonthRows([], "2026-12", [{ month: "2026-11", lentGel: 50, returnedGel: 0 }]);
+    expect(rows.map((r) => r.month)).toEqual(["2026-12", "2026-11"]);
+    expect(rows[0].closingGel).toBe(-50);
+  });
+});

@@ -126,14 +126,16 @@ export interface BalanceOverview {
 }
 
 /**
- * All-time balance across every transaction the user has (income minus expense, in GEL).
+ * All-time balance across every transaction the user has (income minus expense, in GEL),
+ * less the money lent to others and not yet returned (MKB-071).
  * Transactions whose currency couldn't be converted (amount_gel IS NULL) are never
  * guessed at — their raw per-currency totals are reported separately instead.
  */
 export async function getBalanceOverview(userId: number): Promise<BalanceOverview> {
   const gelResult = await pool.query<{ total: string | null }>(
     `SELECT COALESCE(SUM(amount_gel) FILTER (WHERE type = 'income'), 0)
-          - COALESCE(SUM(amount_gel) FILTER (WHERE type = 'expense'), 0) AS total
+          - COALESCE(SUM(amount_gel) FILTER (WHERE type = 'expense'), 0)
+          - (SELECT COALESCE(SUM(amount_gel), 0) FROM loans WHERE user_id = $1 AND returned_at IS NULL) AS total
      FROM transactions
      WHERE user_id = $1`,
     [userId],
