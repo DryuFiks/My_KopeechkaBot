@@ -23,6 +23,9 @@ export const financeKeyboard = new InlineKeyboard()
   .text("🤝 Дать в долг", "action:lend")
   .text("📒 Мне должны", "action:loans")
   .row()
+  .text("⚖️ Сверка баланса", "action:reconcile")
+  .text("🔁 Комиссия за перевод", "action:fee")
+  .row()
   .text("⬅️ Главное меню", "menu:main");
 
 export const analyticsKeyboard = new InlineKeyboard()

@@ -32,7 +32,7 @@ async function renderHistoryPage(userId: number, page: number) {
     [userId, HISTORY_FETCH_LIMIT],
   );
   const lines = r.rows.map((x: any) =>
-    `${formatDateShort(new Date(x.created_at), timezone)}  ${formatSignedAmount(x.type, x.amount, x.currency)} ${escapeHtml(x.category ?? "")} ${escapeHtml(x.note ?? "")}`.trim(),
+    `${formatDateShort(new Date(x.created_at), timezone)}  ${x.source === "recon" ? "⚖️ " : ""}${formatSignedAmount(x.type, x.amount, x.currency)} ${escapeHtml(x.category ?? "")} ${escapeHtml(x.note ?? "")}`.trim(),
   );
   const paged = paginate(lines, page, HISTORY_PAGE_SIZE);
   const text = renderScreen({

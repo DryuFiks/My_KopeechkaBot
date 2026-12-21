@@ -28,6 +28,8 @@ function settingsKeyboard(current: SupportedCurrency): InlineKeyboard {
     .row()
     .text("📊 Итоги недели: переключить", "settings:digest:toggle")
     .row()
+    .text("⚖️ Напоминание о сверке: переключить", "settings:reconcile:toggle")
+    .row()
     .text("↩️ Сбросить настройки", "settings:reset")
     .row()
     .text("⬅️ Главное меню", "menu:main");
@@ -43,6 +45,7 @@ function settingsText(settings: UserSettings): string {
       `Напоминания о платежах: ${settings.notifyPayments ? "включены" : "выключены"}`,
       `Вечернее напоминание «записать траты?»: ${settings.remindEvening ? `включено, в ${settings.remindHour}:00` : "выключено"}`,
       `Итоги недели по воскресеньям в 19:00: ${settings.weeklyDigest ? "включены" : "выключены"}`,
+      `Напоминание о сверке баланса в начале месяца: ${settings.remindReconcile ? "включено" : "выключено"}`,
       "",
       "Команды:",
       `/settings currency ${CURRENCY_PATTERN}`,
@@ -51,6 +54,7 @@ function settingsText(settings: UserSettings): string {
       "/settings notify on|off",
       "/settings evening on|off — вечернее напоминание (время — в мини-приложении)",
       "/settings digest on|off — итоги недели",
+      "/settings reconcile on|off — напоминание о сверке баланса",
       "/settings reset — вернуть настройки по умолчанию",
     ],
   });
@@ -110,10 +114,15 @@ export function registerSettingsHandlers(bot: Bot): void {
         return;
       }
 
-      const notifyMatch = /^\/settings\s+(notify|evening|digest)\s+(on|off)\s*$/i.exec(text);
+      const notifyMatch = /^\/settings\s+(notify|evening|digest|reconcile)\s+(on|off)\s*$/i.exec(text);
       if (notifyMatch) {
         const on = notifyMatch[2].toLowerCase() === "on";
-        const field = { notify: "notifyPayments", evening: "remindEvening", digest: "weeklyDigest" } as const;
+        const field = {
+          notify: "notifyPayments",
+          evening: "remindEvening",
+          digest: "weeklyDigest",
+          reconcile: "remindReconcile",
+        } as const;
         const key = field[notifyMatch[1].toLowerCase() as keyof typeof field];
         const settings = await updateUserSettings(uid, { [key]: on });
         await ctx.reply(settingsText(settings), {
@@ -194,6 +203,18 @@ export function registerSettingsHandlers(bot: Bot): void {
     safeCallback("settings:digest", async (ctx) => {
       const current = await getUserSettings(ctx.from.id);
       const settings = await updateUserSettings(ctx.from.id, { weeklyDigest: !current.weeklyDigest });
+      await editOrReply(ctx, settingsText(settings), {
+        reply_markup: settingsKeyboard(settings.displayCurrency),
+        parse_mode: PARSE_MODE,
+      });
+    }),
+  );
+
+  bot.callbackQuery(
+    "settings:reconcile:toggle",
+    safeCallback("settings:reconcile", async (ctx) => {
+      const current = await getUserSettings(ctx.from.id);
+      const settings = await updateUserSettings(ctx.from.id, { remindReconcile: !current.remindReconcile });
       await editOrReply(ctx, settingsText(settings), {
         reply_markup: settingsKeyboard(settings.displayCurrency),
         parse_mode: PARSE_MODE,

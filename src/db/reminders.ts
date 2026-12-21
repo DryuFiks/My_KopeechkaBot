@@ -80,3 +80,36 @@ export async function getDigestCandidates(): Promise<DigestCandidate[]> {
 export async function markDigestSent(userId: number, dayIso: string): Promise<void> {
   await pool.query("UPDATE user_settings SET digest_notified = $2 WHERE user_id = $1", [userId, dayIso]);
 }
+
+export interface ReconcileCandidate {
+  userId: number;
+  timezone: string;
+  lastSent: string | null;
+  lastActiveAt: Date | null;
+}
+
+/** MKB-075: everyone who turned the monthly reconcile reminder on (scheduler-only, like getDigestCandidates). */
+export async function getReconcileCandidates(): Promise<ReconcileCandidate[]> {
+  const r = await pool.query<{
+    user_id: string;
+    timezone: string;
+    reconcile_notified: string | null;
+    last_active: Date | null;
+  }>(
+    `SELECT s.user_id, s.timezone, to_char(s.reconcile_notified, 'YYYY-MM-DD') AS reconcile_notified,
+            GREATEST((SELECT max(created_at) FROM transactions t WHERE t.user_id = s.user_id),
+                     (SELECT max(created_at) FROM events e WHERE e.user_id = s.user_id)) AS last_active
+     FROM user_settings s
+     WHERE s.remind_reconcile`,
+  );
+  return r.rows.map((row) => ({
+    userId: Number(row.user_id),
+    timezone: row.timezone,
+    lastSent: row.reconcile_notified,
+    lastActiveAt: row.last_active,
+  }));
+}
+
+export async function markReconcileSent(userId: number, dayIso: string): Promise<void> {
+  await pool.query("UPDATE user_settings SET reconcile_notified = $2 WHERE user_id = $1", [userId, dayIso]);
+}

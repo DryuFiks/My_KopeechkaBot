@@ -11,10 +11,13 @@ import { userMoney } from "./displayCurrency";
 import {
   getDigestCandidates,
   getEveningCandidates,
+  getReconcileCandidates,
   markDigestSent,
   markEveningNotified,
+  markReconcileSent,
 } from "./db/reminders";
 import { isEveningReminderDue } from "./eveningReminder";
+import { isReconcileDue, RECONCILE_REMINDER_TEXT } from "./reconcileReminder";
 import { formatWeeklyDigest, isDigestDue, type DigestData } from "./weeklyDigest";
 import {
   zonedDateBoundary,
@@ -125,10 +128,40 @@ async function checkDigest(bot: Bot): Promise<void> {
   }
 }
 
+/** MKB-075: first days of the month, once; switched off right under the message. */
+async function checkReconcile(bot: Bot): Promise<void> {
+  const now = new Date();
+  for (const c of await getReconcileCandidates()) {
+    const todayIso = zonedTodayIso(c.timezone, now);
+    const due = isReconcileDue({
+      enabled: true,
+      dayOfMonth: zonedToday(c.timezone, now).day,
+      localHour: zonedHour(c.timezone, now),
+      todayIso,
+      lastSentIso: c.lastSent,
+      lastActiveAt: c.lastActiveAt,
+      now,
+    });
+    if (!due) continue;
+    try {
+      await bot.api.sendMessage(c.userId, RECONCILE_REMINDER_TEXT, {
+        reply_markup: new InlineKeyboard()
+          .text("⚖️ Сверить сейчас", "action:reconcile")
+          .row()
+          .text("🔕 Не напоминать", "recon:off"),
+      });
+      await markReconcileSent(c.userId, todayIso);
+    } catch (err) {
+      logger.warn(`Reconcile reminder for ${c.userId} not sent: ${(err as Error).message}`);
+    }
+  }
+}
+
 export function startUserReminders(bot: Bot): void {
   const run = () => {
     checkEvening(bot).catch((err) => logger.error(`user reminders: ${(err as Error).message}`));
     checkDigest(bot).catch((err) => logger.error(`weekly digest: ${(err as Error).message}`));
+    checkReconcile(bot).catch((err) => logger.error(`reconcile reminder: ${(err as Error).message}`));
   };
   run();
   setInterval(run, CHECK_INTERVAL_MS);

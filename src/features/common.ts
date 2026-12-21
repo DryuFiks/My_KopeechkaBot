@@ -45,6 +45,17 @@ export type LoanFlow = {
 };
 
 export const loanFlows = new Map<number, LoanFlow>();
+
+/** MKB-073: «сверка баланса» — реальный остаток -> разница -> корректировка. */
+export type ReconcileFlow = {
+  stage: "amount" | "confirm" | "category";
+  calculatedGel?: number;
+  actualGel?: number;
+  category?: string | null;
+  categoryOptions?: string[];
+};
+
+export const reconcileFlows = new Map<number, ReconcileFlow>();
 const NO_LIMITS_HINT =
   "На этот месяц лимиты не заданы. Пришлите: /budget Категория сумма (например: /budget Еда 500)";
 export const currentMonthKey = (timeZone: string) => zonedMonthKey(new Date(), timeZone);

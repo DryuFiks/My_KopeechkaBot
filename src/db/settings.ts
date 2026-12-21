@@ -14,6 +14,8 @@ export interface UserSettings {
   remindHour: number;
   /** MKB-058: Sunday weekly digest — off unless the user turns it on. */
   weeklyDigest: boolean;
+  /** MKB-075: monthly "reconcile your balance" reminder — off unless the user turns it on. */
+  remindReconcile: boolean;
 }
 
 export const DEFAULT_SETTINGS: UserSettings = {
@@ -25,6 +27,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   remindEvening: false,
   remindHour: DEFAULT_REMIND_HOUR,
   weeklyDigest: false,
+  remindReconcile: false,
 };
 
 /**
@@ -42,9 +45,10 @@ export async function getUserSettings(userId: number): Promise<UserSettings> {
     remind_evening: boolean;
     remind_hour: number;
     weekly_digest: boolean;
+    remind_reconcile: boolean;
   }>(
     `SELECT display_currency, timezone, notify_payments, exchange_factor, onboarded_at, remind_evening, remind_hour,
-            weekly_digest
+            weekly_digest, remind_reconcile
      FROM user_settings WHERE user_id = $1`,
     [userId],
   );
@@ -59,6 +63,7 @@ export async function getUserSettings(userId: number): Promise<UserSettings> {
     remindEvening: row.remind_evening,
     remindHour: row.remind_hour,
     weeklyDigest: row.weekly_digest,
+    remindReconcile: row.remind_reconcile,
   };
 }
 
@@ -71,8 +76,8 @@ export async function updateUserSettings(
   const next: UserSettings = { ...current, ...patch };
   await pool.query(
     `INSERT INTO user_settings (user_id, display_currency, timezone, notify_payments, exchange_factor, onboarded_at,
-                                remind_evening, remind_hour, weekly_digest, updated_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
+                                remind_evening, remind_hour, weekly_digest, remind_reconcile, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())
      ON CONFLICT (user_id) DO UPDATE SET
        display_currency = EXCLUDED.display_currency,
        timezone = EXCLUDED.timezone,
@@ -82,6 +87,7 @@ export async function updateUserSettings(
        remind_evening = EXCLUDED.remind_evening,
        remind_hour = EXCLUDED.remind_hour,
        weekly_digest = EXCLUDED.weekly_digest,
+       remind_reconcile = EXCLUDED.remind_reconcile,
        updated_at = NOW()`,
     [
       userId,
@@ -93,6 +99,7 @@ export async function updateUserSettings(
       next.remindEvening,
       next.remindHour,
       next.weeklyDigest,
+      next.remindReconcile,
     ],
   );
   return next;
