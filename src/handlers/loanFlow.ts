@@ -7,7 +7,7 @@ import { getUserSettings } from "../db/settings";
 import { convertToGel, refreshRatesIfStale } from "../currency";
 import { isSupportedCurrency } from "../currencies";
 import { userMoney } from "../displayCurrency";
-import { flows, loanFlows, type LoanFlow } from "../features/common";
+import { flows, loanFlows, reconcileFlows, type LoanFlow } from "../features/common";
 import {
   cancelKeyboard,
   lendConfirmKeyboard,
@@ -92,6 +92,7 @@ export function registerLoanFlowHandlers(bot: Bot): void {
     "action:lend",
     safeCallback("action:lend", async (ctx) => {
       flows.delete(ctx.from.id);
+      reconcileFlows.delete(ctx.from.id);
       loanFlows.set(ctx.from.id, { stage: "currency" });
       const { displayCurrency } = await getUserSettings(ctx.from.id);
       await ctx.reply("Даём в долг. В какой валюте?", {

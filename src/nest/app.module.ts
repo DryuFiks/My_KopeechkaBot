@@ -16,6 +16,7 @@ import { HistoryController } from "./api/history.controller";
 import { EventsController } from "./api/events.controller";
 import { PaymentsController } from "./api/payments.controller";
 import { LoansController } from "./api/loans.controller";
+import { ReconcileController } from "./api/reconcile.controller";
 import { McpManageController } from "./api/mcp.controller";
 import { McpController } from "./mcp.controller";
 
@@ -35,6 +36,7 @@ import { McpController } from "./mcp.controller";
     EventsController,
     PaymentsController,
     LoansController,
+    ReconcileController,
     McpManageController,
     McpController,
   ],
